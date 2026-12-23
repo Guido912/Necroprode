@@ -179,44 +179,63 @@
                 const card = document.createElement('div');
                 card.className = 'bg-surface p-4 rounded border border-gray-800 hover:border-gray-600 transition';
 
-                let listHtml = '<ul class="mt-3 space-y-2 text-sm">';
+                const listElement = document.createElement('ul');
+                listElement.className = 'mt-3 space-y-2 text-sm';
                 if (user.list && user.list.length > 0) {
                     user.list.forEach(item => {
+                        const listItem = document.createElement('li');
                         const statusColor = item.is_dead ? 'text-red-400' : 'text-gray-400';
-                        const points = item.calculated_points ? `<span class="text-primary font-bold ml-2">+${item.calculated_points}</span>` : '';
-                        const bonusIndicator = item.bonus_points > 0 ? `<span class="text-orange-400 text-xs ml-1" title="Muerte estrepitosa">💀</span>` : '';
+                        listItem.className = 'flex justify-between items-center bg-dark p-2 rounded cursor-pointer hover:bg-gray-800';
+                        listItem.addEventListener('click', () => window.openModal(item));
 
-                        // Pass full object to handler
-                        const itemData = encodeURIComponent(JSON.stringify(item));
+                        const name = document.createElement('span');
+                        name.className = statusColor;
+                        name.textContent = item.name;
+                        if (item.bonus_points > 0) {
+                            const bonusIndicator = document.createElement('span');
+                            bonusIndicator.className = 'text-orange-400 text-xs ml-1';
+                            bonusIndicator.title = 'Muerte estrepitosa';
+                            bonusIndicator.textContent = '💀';
+                            name.appendChild(bonusIndicator);
+                        }
+                        listItem.appendChild(name);
 
-                        listHtml += `
-                            <li class="flex justify-between items-center bg-dark p-2 rounded cursor-pointer hover:bg-gray-800" onclick="openModal('${itemData}')">
-                                <span class="${statusColor}">${item.name}${bonusIndicator}</span>
-                                <div>
-                                    ${item.is_dead ? `<span class="text-xs text-gray-500 mr-2">Edad: ${item.age}</span>` : ''}
-                                    ${points}
-                                </div>
-                            </li>
-                        `;
+                        const details = document.createElement('div');
+                        if (item.is_dead) {
+                            const age = document.createElement('span');
+                            age.className = 'text-xs text-gray-500 mr-2';
+                            age.textContent = `Edad: ${item.age}`;
+                            details.appendChild(age);
+                        }
+                        if (item.calculated_points) {
+                            const points = document.createElement('span');
+                            points.className = 'text-primary font-bold ml-2';
+                            points.textContent = `+${item.calculated_points}`;
+                            details.appendChild(points);
+                        }
+                        listItem.appendChild(details);
+                        listElement.appendChild(listItem);
                     });
                 } else {
-                    listHtml += '<li class="text-gray-600 italic">Aún no hay predicciones</li>';
+                    const emptyList = document.createElement('li');
+                    emptyList.className = 'text-gray-600 italic';
+                    emptyList.textContent = 'Aún no hay predicciones';
+                    listElement.appendChild(emptyList);
                 }
-                listHtml += '</ul>';
 
                 card.innerHTML = `
                     <div class="flex justify-between items-start mb-2">
-                        <h3 class="text-lg font-bold text-white">${user.username}</h3>
+                        <h3 class="text-lg font-bold text-white"></h3>
                         <div class="bg-primary text-dark text-xs font-bold px-2 py-1 rounded">Puntuación: ${user.total_score || 0}</div>
                     </div>
-                    ${listHtml}
                 `;
+                card.querySelector('h3').textContent = user.username;
+                card.appendChild(listElement);
                 usersContainer.appendChild(card);
             });
         }
 
-        window.openModal = function (itemJson) {
-            const item = JSON.parse(decodeURIComponent(itemJson));
+        window.openModal = function (item) {
             currentListItemId = item.id;
 
             document.getElementById('modalName').textContent = item.name;

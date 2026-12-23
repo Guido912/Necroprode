@@ -196,7 +196,7 @@
                         const points = pred.calculated_points ? `<span class="text-primary text-xs font-bold">+${pred.calculated_points}</span>` : '';
                         predictionsHtml += `
                             <div class="flex items-center justify-between text-sm bg-surface px-2 py-1 rounded ${hasBonus ? 'ring-1 ring-orange-500/50' : ''}">
-                                <span class="${statusClass} truncate" title="${pred.name}${hasBonus ? ' (Muerte estrepitosa!)' : ''}">${statusIcon} ${pred.name}</span>
+                                <span class="${statusClass} truncate" title="${escapeHtml(`${pred.name}${hasBonus ? ' (Muerte estrepitosa!)' : ''}`)}">${statusIcon} ${escapeHtml(pred.name)}</span>
                                 ${points}
                             </div>
                         `;
@@ -211,7 +211,7 @@
                         <div class="flex items-center gap-3">
                             <span class="${rankClass}">${rankEmoji}</span>
                             <div>
-                                <span class="font-bold ${isCurrentUser ? 'text-primary' : 'text-white'}">${player.username}</span>
+                                <span class="font-bold ${isCurrentUser ? 'text-primary' : 'text-white'}">${escapeHtml(player.username)}</span>
                                 ${isCurrentUser ? '<span class="text-xs text-primary ml-2">(Tú)</span>' : ''}
                             </div>
                         </div>
@@ -224,6 +224,16 @@
                 
                 leaderboardTable.appendChild(card);
             });
+        }
+
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
         }
 
         checkUser();

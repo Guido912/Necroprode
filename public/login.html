@@ -181,6 +181,18 @@
             </button>
         </form>
 
+        <div id="googleLoginSection" class="hidden mt-5">
+            <div class="flex items-center gap-3 mb-4 text-xs text-gray-500">
+                <span class="h-px flex-1 bg-gray-700"></span>
+                <span>O CONTINUAR CON</span>
+                <span class="h-px flex-1 bg-gray-700"></span>
+            </div>
+            <a href="/api/auth/google"
+                class="block w-full rounded border border-gray-600 py-2 px-4 text-center font-medium text-white transition hover:border-gray-400 hover:bg-gray-800">
+                <span class="mr-2 font-bold">G</span> Continuar con Google
+            </a>
+        </div>
+
         <div class="mt-4 text-center text-sm text-gray-500">
             <span id="toggleText">¿No tienes una cuenta?</span>
             <button id="toggleBtn" class="text-secondary hover:underline ml-1">Registrarse</button>
@@ -197,8 +209,60 @@
         const alertBox = document.getElementById('alert');
         const successModal = document.getElementById('successModal');
         const progressFill = document.getElementById('progressFill');
+        const googleLoginSection = document.getElementById('googleLoginSection');
 
         let isLogin = true;
+
+        function storeLogin(data) {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('role', data.role);
+            localStorage.setItem('username', data.username);
+            window.location.href = data.role === 'admin' ? '/admin.html' : '/dashboard.html';
+        }
+
+        const googleErrors = {
+            google_not_configured: 'El inicio con Google todavía no está configurado.',
+            google_configuration_error: 'El inicio con Google está mal configurado. Contactá al administrador.',
+            google_login_failed: 'No se pudo completar el inicio de sesión con Google. Intentá de nuevo.',
+            google_account_conflict: 'Este correo de Google ya está asociado a otra cuenta.'
+        };
+        const query = new URLSearchParams(window.location.search);
+        if (googleErrors[query.get('error')]) {
+            alertBox.textContent = googleErrors[query.get('error')];
+            alertBox.classList.remove('hidden');
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        if (query.get('google_login') === '1') {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            fetch('/api/auth/google/session', { method: 'POST' })
+                .then(async (res) => {
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error(data.message || 'No se pudo iniciar sesión con Google.');
+                    }
+                    storeLogin(data);
+                })
+                .catch((error) => {
+                    alertBox.textContent = error.message;
+                    alertBox.classList.remove('hidden');
+                });
+        }
+
+        fetch('/api/auth/google/status')
+            .then((res) => {
+                if (!res.ok) {
+                    throw new Error('No se pudo verificar la disponibilidad de Google.');
+                }
+                return res.json();
+            })
+            .then((data) => {
+                googleLoginSection.classList.toggle('hidden', !data.enabled);
+            })
+            .catch((error) => {
+                alertBox.textContent = error.message;
+                alertBox.classList.remove('hidden');
+            });
 
         // Función para mostrar el modal de éxito con barra de progreso
         function showSuccessModal() {
@@ -254,10 +318,7 @@
                 }
 
                 if (isLogin) {
-                    localStorage.setItem('token', data.token);
-                    localStorage.setItem('role', data.role);
-                    localStorage.setItem('username', data.username);
-                    window.location.href = data.role === 'admin' ? '/admin.html' : '/dashboard.html';
+                    storeLogin(data);
                 } else {
                     // Mostrar modal de éxito
                     alertBox.classList.add('hidden');

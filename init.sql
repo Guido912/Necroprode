@@ -2,6 +2,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NULL UNIQUE,
+    google_id VARCHAR(255) NULL UNIQUE,
     role ENUM('admin', 'user') DEFAULT 'user',
     total_score INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -29,9 +31,3 @@ CREATE TABLE IF NOT EXISTS config (
 -- Default to end of 2025 if not set via admin panel
 INSERT IGNORE INTO config (config_key, config_value) 
 VALUES ('deadline_date', '2025-12-31T23:59:59');
-
--- Insert default admin user (Password: admin123)
--- Hash generado con bcrypt (rounds: 10) para la contraseña 'admin123'
--- IMPORTANTE: Cambia la contraseña después del primer inicio de sesión
-INSERT IGNORE INTO users (username, password_hash, role) 
-VALUES ('admin', '$2b$10$xXAEOZaExVioqdcgmrUqdOpo6LAy2TNssh8UHykv.AqEG1M3IbCES', 'admin');

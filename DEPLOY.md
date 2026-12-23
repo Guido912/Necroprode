@@ -7,16 +7,25 @@ This project is designed to be deployed using Docker and Docker Compose.
 - Docker Compose
 
 ## Configuration
-1.  Copy `.env.example` to `.env` (or create one based on the example below).
-2.  Update the variables as needed:
+1. Copy `.env.example` to `.env`.
+2. Replace every `REPLACE_...` value with a unique secret. Generate `JWT_SECRET` with at least 32 random bytes, and use an admin password of 12–72 bytes.
+3. Keep `.env` private; never commit or publish it.
+4. Update the variables as needed:
     ```env
-    DB_ROOT_PASSWORD=secure_root_password
+    DB_ROOT_PASSWORD=a_unique_random_root_password
     DB_USER=necro_user
-    DB_PASSWORD=secure_db_password
+    DB_PASSWORD=a_different_unique_database_password
     DB_NAME=necroprode
-    JWT_SECRET=your_jwt_secret
+    JWT_SECRET=a_private_random_secret_of_at_least_32_bytes
+    ADMIN_USERNAME=your_admin_username
+    ADMIN_PASSWORD=a_private_password_of_12_to_72_bytes
     DEADLINE_DATE=2025-12-31T23:59:59
+    GOOGLE_CLIENT_ID=
+    GOOGLE_CLIENT_SECRET=
+    GOOGLE_CALLBACK_URL=
     ```
+
+Google sign-in and registration are optional. Create a Google OAuth 2.0 Web application client, register the exact callback URL as an authorized redirect URI, and set all three `GOOGLE_...` variables. Use HTTPS in production; leave the values empty to disable Google sign-in and registration.
 
 ## Development
 To start the application in development mode:
@@ -26,7 +35,8 @@ docker-compose up --build
 ```
 
 The application will be available at `http://localhost:3000`.
-The database will run on port `3306`.
+The database port is bound to `127.0.0.1` and is not exposed to the public network.
+Cross-origin browser access is disabled by default; set `CORS_ALLOWED_ORIGINS` to a comma-separated list only if a separate trusted frontend needs it.
 
 ## Database Persistence
 Database data is stored in the `mysql-data` Docker volume. This ensures data persists even if the containers are removed.
@@ -40,10 +50,7 @@ Database data is stored in the `mysql-data` Docker volume. This ensures data per
    - `init.sql`: Se ejecuta cuando MySQL se inicia por primera vez (base de datos vacía)
    - `src/config/init-db.js`: Se ejecuta cada vez que la aplicación inicia, asegurando que las tablas y el usuario admin existan
 
-3. **Usuario admin automático**: Se crea automáticamente con:
-   - Username: `admin`
-   - Password: `admin123`
-   - Se usa `INSERT IGNORE` para evitar duplicados si ya existe
+3. **Usuario admin inicial**: Se crea con `ADMIN_USERNAME` y `ADMIN_PASSWORD` desde `.env`. No hay credenciales predeterminadas.
 
 4. **Seguro para producción**: El script usa `CREATE TABLE IF NOT EXISTS` e `INSERT IGNORE`, por lo que es seguro ejecutarlo múltiples veces sin afectar datos existentes.
 
@@ -61,11 +68,9 @@ Para despliegue en la nube (AWS, Azure, GCP, DigitalOcean, etc.):
 docker-compose up -d --build
 ```
 
-**Nota**: El usuario administrador se crea automáticamente con las credenciales:
-- **Username**: `admin`
-- **Password**: `admin123`
+**Nota**: La aplicación exige configurar `ADMIN_USERNAME` y `ADMIN_PASSWORD` antes de iniciar por primera vez.
 
-⚠️ **IMPORTANTE**: Cambia la contraseña después del primer inicio de sesión.
+Si alguna credencial ya fue publicada, revócala y reemplázala en el servicio correspondiente. Quitar `.env` del repositorio no elimina copias de su historial ni de clones existentes.
 
 ## Troubleshooting
 - **Database Connection Error**: Ensure the `db` service is healthy before the `app` tries to connect. The app is configured to wait/retry, but initial startup might take a few seconds for MySQL to initialize.

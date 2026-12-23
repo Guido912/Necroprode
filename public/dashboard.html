@@ -234,7 +234,6 @@
                         deadlineDisplay.classList.add('text-red-400');
                         deadlineStatusIcon.textContent = '❌';
                         deadlineStatusIcon.title = 'La fecha límite ya pasó';
-                        deadlinePassed = true;
                         
                         // Mostrar link al leaderboard, puntos y deshabilitar edición
                         showLeaderboardLink();
@@ -281,8 +280,6 @@
             const leaderboardLink = document.getElementById('leaderboardLink');
             leaderboardLink.classList.remove('hidden');
         }
-
-        let deadlinePassed = false;
 
         fetchUserInfo();
         fetchDeadline();

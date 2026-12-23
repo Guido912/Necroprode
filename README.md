@@ -3,7 +3,7 @@
 **Necroprode** is a dark, minimalist death prediction game where users create lists of celebrities they predict might pass away within a given timeframe.
 
 ## Features
-- **User Authentication**: Secure registration and login.
+- **User Authentication**: Secure registration, password login, and optional Google sign-in and registration.
 - **List Management**: Create and edit a list of up to 10 names.
 - **Deadlines**: Lists lock automatically after a configured deadline.
 - **Admin Panel**: Manage users and assign ages to deceased celebrities to calculate scores.
@@ -12,22 +12,25 @@
 - **Dockerized**: Fully containerized application with MySQL database.
 
 ## Quick Start
-1.  Clone the repository.
-2.  Run `docker-compose up --build`.
-3.  Access the app at `http://localhost:3000`.
+1. Clone the repository.
+2. Copy `.env.example` to `.env` and replace all `REPLACE_...` values with unique credentials.
+3. Run `docker-compose up --build`.
+4. Access the app at `http://localhost:3000`.
+
+### Google Sign-In (optional)
+
+Create a Google OAuth 2.0 Web application client and add this exact callback URL to its authorized redirect URIs:
+
+```text
+http://localhost:3000/api/auth/google/callback
+```
+
+Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_CALLBACK_URL` in `.env`. For production, use the public HTTPS callback URL, for example `https://your-domain/api/auth/google/callback`. Leave these values empty to keep password login only.
 
 ### Admin User
 
-**El usuario administrador se crea automáticamente** cuando la base de datos se inicializa por primera vez.
+The initial admin account is created from `ADMIN_USERNAME` and `ADMIN_PASSWORD`. There are no default admin credentials.
 
-**Credenciales por defecto**:
-- **Username**: `admin`
-- **Password**: `admin123`
-
-⚠️ **IMPORTANTE**: Cambia la contraseña después del primer inicio de sesión por seguridad.
-
-El usuario admin se crea automáticamente mediante:
-- `init.sql`: Se ejecuta cuando MySQL se inicia por primera vez
-- `src/config/init-db.js`: Se ejecuta cada vez que la aplicación inicia (como respaldo)
+Never commit `.env`. If a secret has already been published, rotate it at its source; removing the file does not remove it from Git history or existing clones.
 
 See [DEPLOY.md](./DEPLOY.md) for detailed deployment instructions

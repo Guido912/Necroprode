@@ -1,4 +1,51 @@
 const db = require('./db');
+const bcrypt = require('bcrypt');
+
+const LEGACY_ADMIN_HASH = '$2b$10$xXAEOZaExVioqdcgmrUqdOpo6LAy2TNssh8UHykv.AqEG1M3IbCES';
+
+async function ensureAdminAccount() {
+    const [admins] = await db.query("SELECT id, password_hash FROM users WHERE role = 'admin'");
+    const legacyAdmin = admins.find(admin => admin.password_hash === LEGACY_ADMIN_HASH);
+    const username = process.env.ADMIN_USERNAME;
+    const password = process.env.ADMIN_PASSWORD;
+
+    if (legacyAdmin && (!username || !password)) {
+        throw new Error('Set ADMIN_USERNAME and ADMIN_PASSWORD to replace the insecure default admin credentials');
+    }
+
+    if (!admins.length && (!username || !password)) {
+        throw new Error('Set ADMIN_USERNAME and ADMIN_PASSWORD to create the initial admin account');
+    }
+
+    if (username || password) {
+        if (
+            typeof username !== 'string' ||
+            !username.trim() ||
+            username.length > 255 ||
+            typeof password !== 'string' ||
+            Buffer.byteLength(password, 'utf8') < 12 ||
+            Buffer.byteLength(password, 'utf8') > 72 ||
+            /^replace_/i.test(password)
+        ) {
+            throw new Error('ADMIN_USERNAME or ADMIN_PASSWORD is invalid');
+        }
+    }
+
+    if (legacyAdmin) {
+        const hash = await bcrypt.hash(password, 12);
+        await db.query('UPDATE users SET username = ?, password_hash = ? WHERE id = ?', [
+            username.trim(),
+            hash,
+            legacyAdmin.id
+        ]);
+    } else if (!admins.length) {
+        const hash = await bcrypt.hash(password, 12);
+        await db.query(
+            "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')",
+            [username.trim(), hash]
+        );
+    }
+}
 
 /**
  * Initialize database tables if they don't exist
@@ -16,11 +63,22 @@ async function initializeDatabase(retries = 5, delay = 2000) {
                     id INT AUTO_INCREMENT PRIMARY KEY,
                     username VARCHAR(255) NOT NULL UNIQUE,
                     password_hash VARCHAR(255) NOT NULL,
+                    email VARCHAR(255) NULL UNIQUE,
+                    google_id VARCHAR(255) NULL UNIQUE,
                     role ENUM('admin', 'user') DEFAULT 'user',
                     total_score INT DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             `);
+
+            const [emailColumn] = await db.query("SHOW COLUMNS FROM users LIKE 'email'");
+            if (!emailColumn.length) {
+                await db.query('ALTER TABLE users ADD COLUMN email VARCHAR(255) NULL UNIQUE');
+            }
+            const [googleIdColumn] = await db.query("SHOW COLUMNS FROM users LIKE 'google_id'");
+            if (!googleIdColumn.length) {
+                await db.query('ALTER TABLE users ADD COLUMN google_id VARCHAR(255) NULL UNIQUE');
+            }
 
             // Create lists table
             await db.query(`
@@ -61,13 +119,7 @@ async function initializeDatabase(retries = 5, delay = 2000) {
                 VALUES ('deadline_date', ?)
             `, [process.env.DEADLINE_DATE || '2025-12-31T23:59:59']);
 
-            // Insert default admin user if it doesn't exist
-            // Hash para contraseña 'admin123' generado con bcrypt (rounds: 10)
-            const adminHash = '$2b$10$xXAEOZaExVioqdcgmrUqdOpo6LAy2TNssh8UHykv.AqEG1M3IbCES';
-            await db.query(`
-                INSERT IGNORE INTO users (username, password_hash, role) 
-                VALUES ('admin', ?, 'admin')
-            `, [adminHash]);
+            await ensureAdminAccount();
 
             console.log('✅ Base de datos inicializada correctamente');
             return;

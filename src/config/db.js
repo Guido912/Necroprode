@@ -69,6 +69,16 @@ function recreatePool() {
     console.log('✅ Pool de conexiones recreado');
 }
 
+async function waitBeforeRetry(attempt) {
+    const waitTime = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
+    console.log(`⏳ Esperando ${waitTime}ms antes de reintentar...`);
+    await new Promise(resolve => setTimeout(resolve, waitTime));
+
+    if (attempt === 2) {
+        recreatePool();
+    }
+}
+
 // Wrapper para queries con reintentos automáticos
 async function queryWithRetry(sql, params, retries = 3) {
     for (let attempt = 1; attempt <= retries; attempt++) {
@@ -87,16 +97,7 @@ async function queryWithRetry(sql, params, retries = 3) {
 
             if (isConnectionError && attempt < retries) {
                 console.log(`⚠️ Error de conexión (intento ${attempt}/${retries}): ${error.code || error.message}`);
-                
-                // Esperar antes de reintentar (backoff exponencial)
-                const waitTime = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
-                console.log(`⏳ Esperando ${waitTime}ms antes de reintentar...`);
-                await new Promise(resolve => setTimeout(resolve, waitTime));
-                
-                // Recrear el pool en el segundo intento
-                if (attempt === 2) {
-                    recreatePool();
-                }
+                await waitBeforeRetry(attempt);
             } else {
                 throw error;
             }
@@ -119,14 +120,7 @@ async function getConnectionWithRetry(retries = 3) {
 
             if (isConnectionError && attempt < retries) {
                 console.log(`⚠️ Error obteniendo conexión (intento ${attempt}/${retries}): ${error.code || error.message}`);
-                
-                const waitTime = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
-                console.log(`⏳ Esperando ${waitTime}ms antes de reintentar...`);
-                await new Promise(resolve => setTimeout(resolve, waitTime));
-                
-                if (attempt === 2) {
-                    recreatePool();
-                }
+                await waitBeforeRetry(attempt);
             } else {
                 throw error;
             }

@@ -1,19 +1,22 @@
-FROM node:18-alpine
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-# Instalar dependencias necesarias para compilar módulos nativos como bcrypt
 RUN apk add --no-cache python3 make g++
-
-# Copiar archivos de dependencias
 COPY package*.json ./
-
-# Instalar dependencias y forzar compilación de módulos nativos desde el código fuente
-RUN npm install && \
+RUN npm ci --omit=dev && \
     npm rebuild bcrypt --build-from-source
 
-COPY . .
+FROM node:22-alpine
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node . .
 
 EXPOSE 3000
+
+USER node
 
 CMD ["npm", "start"]
