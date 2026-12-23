@@ -74,7 +74,7 @@
             <div class="lg:col-span-2">
                 <div id="listCard" class="bg-surface p-6 rounded-lg shadow-xl border border-gray-800">
                     <h2 class="text-xl font-semibold mb-2 text-white">Tu Lista de Predicciones</h2>
-                    <p id="listDescription" class="text-gray-400 mb-6 text-sm">Ingresa hasta 10 nombres. Puedes editar esta lista hasta la fecha límite.</p>
+                    <p id="listDescription" class="text-gray-400 mb-6 text-sm">Busca y elige una persona de las sugerencias de Wikidata. Puedes editar esta lista hasta la fecha límite.</p>
 
                     <div id="alert" class="hidden mb-4 p-3 rounded text-sm"></div>
 
@@ -289,6 +289,49 @@
         const saveBtn = document.getElementById('saveBtn');
         const saveSection = document.getElementById('saveSection');
         const listDescription = document.getElementById('listDescription');
+        const personSuggestionCache = new Map();
+        const PERSON_CACHE_TTL_MS = 5 * 60 * 1000;
+        const MAX_CACHED_PEOPLE = 100;
+
+        function normalizePersonName(value) {
+            return String(value || '')
+                .normalize('NFKD')
+                .toLowerCase()
+                .replace(/\p{M}/gu, '')
+                .replace(/[^\p{L}\p{N}\s.-]+/gu, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function cachePeople(people) {
+            const expiresAt = Date.now() + PERSON_CACHE_TTL_MS;
+            people.forEach(person => {
+                const personId = person.wikidataId || person.id;
+                if (!personId) return;
+                personSuggestionCache.delete(personId);
+                personSuggestionCache.set(personId, { person, expiresAt });
+            });
+            while (personSuggestionCache.size > MAX_CACHED_PEOPLE) {
+                personSuggestionCache.delete(personSuggestionCache.keys().next().value);
+            }
+        }
+
+        function getCachedPeople(query) {
+            const normalizedQuery = normalizePersonName(query);
+            const now = Date.now();
+            const matches = [];
+            for (const [personId, entry] of personSuggestionCache) {
+                if (entry.expiresAt <= now) {
+                    personSuggestionCache.delete(personId);
+                    continue;
+                }
+                const searchableText = normalizePersonName(
+                    `${entry.person.name || entry.person.label || ''} ${entry.person.description || ''}`
+                );
+                if (searchableText.includes(normalizedQuery)) matches.push(entry.person);
+            }
+            return matches.slice(0, 8);
+        }
 
         // Generate 10 inputs
         for (let i = 0; i < 10; i++) {
@@ -297,8 +340,17 @@
             const input = document.createElement('input');
             input.type = 'text';
             input.name = 'name';
-            input.className = 'input-dark flex-1 px-4 py-2 rounded';
+            input.className = 'input-dark block w-full min-w-0 px-4 py-2 rounded';
             input.placeholder = 'Ingresa un nombre...';
+            input.setAttribute('autocomplete', 'off');
+
+            const suggestions = document.createElement('div');
+            suggestions.className = 'absolute z-20 left-0 right-0 mt-1 hidden overflow-hidden rounded border border-gray-700 bg-surface shadow-xl';
+
+            const inputWrapper = document.createElement('div');
+            inputWrapper.className = 'relative w-full min-w-0 flex-1';
+            inputWrapper.appendChild(input);
+            inputWrapper.appendChild(suggestions);
             
             // Ocultar alert cuando el usuario empiece a escribir
             input.addEventListener('input', () => {
@@ -310,8 +362,166 @@
             div.innerHTML = `
                 <span class="text-gray-500 w-6 font-mono text-right">${i + 1}.</span>
             `;
-            div.appendChild(input);
+            div.appendChild(inputWrapper);
+            setupPersonAutocomplete(input, suggestions);
             form.appendChild(div);
+        }
+
+        function setupPersonAutocomplete(input, suggestions) {
+            let autocompleteTimer;
+            let activeController;
+            let requestId = 0;
+
+            function showMessage(message, isError = false) {
+                suggestions.innerHTML = '';
+                const status = document.createElement('div');
+                status.className = `px-4 py-3 text-sm ${isError ? 'text-red-300' : 'text-gray-400'}`;
+                status.textContent = message;
+                suggestions.appendChild(status);
+                suggestions.classList.remove('hidden');
+            }
+
+            function renderPeople(people, statusMessage = '') {
+                suggestions.innerHTML = '';
+                if (statusMessage) {
+                    const status = document.createElement('div');
+                    status.className = 'border-b border-gray-800 px-3 py-2 text-xs text-gray-400';
+                    status.textContent = statusMessage;
+                    suggestions.appendChild(status);
+                }
+
+                if (people.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'px-4 py-3 text-sm text-gray-500';
+                    empty.textContent = 'No encontramos personas vivas con ese nombre';
+                    suggestions.appendChild(empty);
+                    suggestions.classList.remove('hidden');
+                    return;
+                }
+
+                people.forEach(person => {
+                    const displayName = [person.name, person.label, person.canonicalName]
+                        .find(value =>
+                            typeof value === 'string' &&
+                            value.trim() &&
+                            !/^Q\d+$/.test(value.trim())
+                        ) || '';
+                    const option = document.createElement('button');
+                    option.type = 'button';
+                    option.className = 'flex w-full items-center gap-3 border-b border-gray-800 px-3 py-2 text-left transition hover:bg-gray-800 last:border-b-0';
+
+                    const avatar = document.createElement('span');
+                    avatar.className = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-700 text-lg font-semibold text-gray-300';
+                    const initials = document.createElement('span');
+                    initials.textContent = (displayName || '?').charAt(0).toUpperCase();
+                    avatar.appendChild(initials);
+
+                    const details = document.createElement('span');
+                    details.className = 'min-w-0 flex-1';
+                    const name = document.createElement('span');
+                    name.className = 'block truncate font-medium text-white';
+                    name.textContent = displayName || 'Persona sin nombre';
+                    const description = document.createElement('span');
+                    description.className = 'mt-1 block truncate text-xs text-gray-400';
+                    description.textContent = [
+                        person.description,
+                        Number.isInteger(person.age) ? `${person.age} años` : null
+                    ].filter(Boolean).join(' · ');
+                    details.append(name, description);
+                    option.append(avatar, details);
+
+                    if (person.imageUrl) {
+                        const image = document.createElement('img');
+                        image.className = 'h-full w-full object-cover opacity-0';
+                        image.alt = '';
+                        image.loading = 'eager';
+                        image.src = person.imageUrl;
+                        image.addEventListener('load', () => {
+                            initials.classList.add('hidden');
+                            image.classList.remove('opacity-0');
+                        }, { once: true });
+                        image.addEventListener('error', () => {
+                            image.classList.add('hidden');
+                        }, { once: true });
+                        avatar.appendChild(image);
+                    }
+
+                    option.addEventListener('pointerdown', event => {
+                        event.preventDefault();
+                        input.value = displayName;
+                        input.dataset.wikidataId = person.wikidataId || person.id || '';
+                        suggestions.classList.add('hidden');
+                    });
+                    suggestions.appendChild(option);
+                });
+                suggestions.classList.remove('hidden');
+            }
+
+            input.addEventListener('input', () => {
+                input.dataset.wikidataId = '';
+                window.clearTimeout(autocompleteTimer);
+                if (activeController) activeController.abort();
+                const query = input.value.trim();
+                const normalizedQuery = normalizePersonName(query);
+                const thisRequestId = ++requestId;
+                if (normalizedQuery.length < 2) {
+                    suggestions.classList.add('hidden');
+                    suggestions.innerHTML = '';
+                    return;
+                }
+
+                const cachedPeople = getCachedPeople(query);
+                if (cachedPeople.length) {
+                    renderPeople(cachedPeople, 'Resultados recientes · actualizando…');
+                } else {
+                    showMessage('Buscando personas...');
+                }
+
+                autocompleteTimer = window.setTimeout(async () => {
+                    activeController = new AbortController();
+                    try {
+                        const res = await fetch(`/api/list/people/search?q=${encodeURIComponent(query)}`, {
+                            headers: { 'Authorization': `Bearer ${token}` },
+                            signal: activeController.signal
+                        });
+                        if (thisRequestId !== requestId || query !== input.value.trim()) return;
+                        if (res.status === 401) {
+                            localStorage.clear();
+                            window.location.href = '/login.html';
+                            return;
+                        }
+                        if (!res.ok) {
+                            const errorData = await res.json();
+                            const message = errorData.message || 'No se pudo buscar. Intenta de nuevo.';
+                            if (cachedPeople.length) {
+                                renderPeople(cachedPeople, `${message} Mostrando resultados recientes.`);
+                            } else {
+                                showMessage(message, true);
+                            }
+                            return;
+                        }
+                        const people = await res.json();
+                        if (thisRequestId !== requestId || query !== input.value.trim()) return;
+                        cachePeople(people);
+                        renderPeople(people);
+                    } catch (err) {
+                        if (err.name === 'AbortError') return;
+                        console.error('Error buscando personas:', err);
+                        if (thisRequestId === requestId) {
+                            const message = 'No se pudo conectar con Wikidata. Intenta de nuevo.';
+                            if (cachedPeople.length) {
+                                renderPeople(cachedPeople, `${message} Mostrando resultados recientes.`);
+                            } else {
+                                showMessage(message, true);
+                            }
+                        }
+                    }
+                }, 250);
+            });
+
+            input.addEventListener('blur', () => {
+                window.setTimeout(() => suggestions.classList.add('hidden'), 150);
+            });
         }
 
         // Fetch existing list
@@ -330,7 +540,10 @@
                 // Populate inputs
                 const inputs = form.querySelectorAll('input[name="name"]');
                 data.forEach((item, index) => {
-                    if (inputs[index]) inputs[index].value = item.name;
+                    if (inputs[index]) {
+                        inputs[index].value = item.name;
+                        inputs[index].dataset.wikidataId = item.wikidata_id || '';
+                    }
                 });
 
             } catch (err) {
@@ -343,8 +556,31 @@
         saveBtn.addEventListener('click', async () => {
             const inputs = form.querySelectorAll('input[name="name"]');
             const names = Array.from(inputs)
-                .map(input => input.value.trim())
-                .filter(name => name !== ''); // Send only non-empty names
+                .map(input => {
+                    const name = input.value.trim();
+                    if (!name) return null;
+                    return input.dataset.wikidataId
+                        ? { name, wikidataId: input.dataset.wikidataId }
+                        : { name };
+                })
+                .filter(Boolean);
+
+            const seenIdentities = new Set();
+            const hasDuplicate = names.some(({ name, wikidataId }) => {
+                const normalizedName = normalizePersonName(name);
+                const identities = [
+                    normalizedName ? `name:${normalizedName}` : null,
+                    wikidataId ? `wikidata:${wikidataId}` : null
+                ].filter(Boolean);
+                if (identities.some(identity => seenIdentities.has(identity))) return true;
+                identities.forEach(identity => seenIdentities.add(identity));
+                return false;
+            });
+
+            if (hasDuplicate) {
+                showAlert('La lista debe contener 10 personas distintas; no puedes repetir nombres.', 'error');
+                return;
+            }
 
             try {
                 saveBtn.disabled = true;
