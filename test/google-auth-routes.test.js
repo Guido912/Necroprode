@@ -37,7 +37,7 @@ function mockQuery(sql, params = []) {
     if (statement.includes('from users where google_id = ?')) {
         const rows = users
             .filter(user => user.google_id === params[0])
-            .map(({ id, username, role }) => ({ id, username, role }));
+            .map(({ id, username, display_name, role }) => ({ id, username, display_name, role }));
         return Promise.resolve([rows, []]);
     }
     if (statement.includes('from users where email = ?')) {
@@ -47,7 +47,7 @@ function mockQuery(sql, params = []) {
         return Promise.resolve([rows, []]);
     }
     if (statement.startsWith('insert into users')) {
-        const [username, passwordHash, email, googleId] = params;
+        const [username, displayName, passwordHash, email, googleId] = params;
         if (users.some(user =>
             user.username.toLowerCase() === username.toLowerCase() ||
             user.email === email ||
@@ -60,6 +60,7 @@ function mockQuery(sql, params = []) {
         users.push({
             id: nextUserId++,
             username,
+            display_name: displayName,
             password_hash: passwordHash,
             email,
             google_id: googleId,
@@ -67,10 +68,15 @@ function mockQuery(sql, params = []) {
         });
         return Promise.resolve([{ insertId: users[users.length - 1].id }, []]);
     }
+    if (statement.startsWith('update users set display_name = ?')) {
+        const user = users.find(item => item.id === params[1]);
+        if (user && user.display_name === null) user.display_name = params[0];
+        return Promise.resolve([{ affectedRows: user ? 1 : 0 }, []]);
+    }
     if (statement.includes('from users where id = ?')) {
         const rows = users
             .filter(user => user.id === params[0])
-            .map(({ id, username, role }) => ({ id, username, role }));
+            .map(({ id, username, display_name, role }) => ({ id, username, display_name, role }));
         return Promise.resolve([rows, []]);
     }
     return Promise.reject(new Error(`Unexpected database query: ${statement}`));
@@ -198,6 +204,7 @@ test('Google callback creates a user and exchanges its short-lived cookie for an
     assert.equal(users.length, 1);
     assert.equal(users[0].email, 'google@example.com');
     assert.equal(users[0].google_id, 'google-route-user');
+    assert.equal(users[0].display_name, 'Google Route User');
     assert.equal(stats().tokenExchanges, 1);
     assert.equal(stats().keyRequests, 1);
     assert.ok(callback.headers.getSetCookie().some(cookie =>
@@ -212,6 +219,7 @@ test('Google callback creates a user and exchanges its short-lived cookie for an
     assert.equal(session.status, 200);
     const sessionData = await session.json();
     assert.equal(sessionData.username, 'Google_Route_User');
+    assert.equal(sessionData.displayName, 'Google Route User');
     assert.equal(sessionData.role, 'user');
     assert.equal(jwt.verify(sessionData.token, process.env.JWT_SECRET).id, users[0].id);
     assert.ok(session.headers.getSetCookie().some(cookie =>

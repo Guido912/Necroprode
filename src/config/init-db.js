@@ -62,6 +62,7 @@ async function initializeDatabase(retries = 5, delay = 2000) {
                 CREATE TABLE IF NOT EXISTS users (
                     id INT AUTO_INCREMENT PRIMARY KEY,
                     username VARCHAR(255) NOT NULL UNIQUE,
+                    display_name VARCHAR(50) NULL,
                     password_hash VARCHAR(255) NOT NULL,
                     email VARCHAR(255) NULL UNIQUE,
                     google_id VARCHAR(255) NULL UNIQUE,
@@ -78,6 +79,10 @@ async function initializeDatabase(retries = 5, delay = 2000) {
             const [googleIdColumn] = await db.query("SHOW COLUMNS FROM users LIKE 'google_id'");
             if (!googleIdColumn.length) {
                 await db.query('ALTER TABLE users ADD COLUMN google_id VARCHAR(255) NULL UNIQUE');
+            }
+            const [displayNameColumn] = await db.query("SHOW COLUMNS FROM users LIKE 'display_name'");
+            if (!displayNameColumn.length) {
+                await db.query('ALTER TABLE users ADD COLUMN display_name VARCHAR(50) NULL');
             }
 
             await db.query(`

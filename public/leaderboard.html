@@ -29,11 +29,12 @@
             font-family: 'Inter', sans-serif;
         }
     </style>
+    <link rel="stylesheet" href="/styles.css">
 </head>
 
-<body class="bg-dark min-h-screen">
+<body class="app-page bg-dark min-h-screen">
 
-    <nav class="bg-surface border-b border-gray-800 p-4 mb-8">
+    <nav class="app-nav bg-surface border-b border-gray-800 p-4 mb-8">
         <div class="container mx-auto flex justify-between items-center">
             <div class="flex items-center gap-6">
                 <h1 class="text-2xl font-bold text-primary tracking-widest">NECROPRODE</h1>
@@ -42,15 +43,24 @@
                     <a href="/leaderboard.html" class="text-secondary font-medium">Leaderboard</a>
                 </div>
             </div>
-            <div class="flex items-center gap-4">
-                <div class="flex items-center gap-3">
-                    <span id="usernameDisplay" class="text-gray-400"></span>
-                    <div id="scoreDisplay" class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                        Puntos: <span id="scoreValue">0</span>
-                    </div>
+            <div class="app-nav-account flex items-center gap-4">
+                <div id="scoreDisplay" class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
+                    Puntos: <span id="scoreValue">0</span>
                 </div>
-                <button id="logoutBtn"
-                    class="bg-red-900/50 hover:bg-red-900 text-red-200 px-3 py-1 rounded transition border border-red-800">Cerrar Sesión</button>
+                <details class="app-account-menu" aria-label="Menú de cuenta">
+                    <summary class="app-account-trigger">
+                        <span class="app-account-avatar" data-account-initial aria-hidden="true">?</span>
+                        <span id="usernameDisplay" class="app-account-name" data-account-name>Usuario</span>
+                        <svg class="app-account-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+                        </svg>
+                    </summary>
+                    <div class="app-account-popover">
+                        <a href="/profile.html" class="app-account-item">Mi perfil</a>
+                        <div class="app-account-divider" role="separator"></div>
+                        <button id="logoutBtn" type="button" class="app-account-item app-account-logout">Cerrar sesión</button>
+                    </div>
+                </details>
             </div>
         </div>
     </nav>
@@ -90,16 +100,10 @@
         </div>
     </div>
 
+    <script src="/account-menu.js"></script>
     <script>
         const token = localStorage.getItem('token');
         if (!token) window.location.href = '/login.html';
-
-        document.getElementById('usernameDisplay').textContent = localStorage.getItem('username') || 'Usuario';
-
-        document.getElementById('logoutBtn').addEventListener('click', () => {
-            localStorage.clear();
-            window.location.href = '/login.html';
-        });
 
         // Verificar que no sea admin
         async function checkUser() {
@@ -116,16 +120,22 @@
                 
                 if (user.role === 'admin') {
                     window.location.href = '/admin.html';
-                    return;
+                    return false;
                 }
+
+                const displayName = user.displayName || user.username;
+                localStorage.setItem('displayName', displayName);
+                setAccountMenuName(displayName);
 
                 // Mostrar puntos
                 const scoreValue = document.getElementById('scoreValue');
                 if (user.total_score !== undefined) {
                     scoreValue.textContent = user.total_score;
                 }
+                return true;
             } catch (err) {
                 console.error('Error:', err);
+                return false;
             }
         }
 
@@ -175,10 +185,8 @@
                 return;
             }
 
-            const currentUsername = localStorage.getItem('username');
-
             leaderboard.forEach((player, index) => {
-                const isCurrentUser = player.username === currentUsername;
+                const isCurrentUser = player.isCurrentUser === true;
                 const rankEmoji = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${player.rank}`;
                 const rankClass = index < 3 ? 'text-2xl' : 'text-lg text-gray-400 font-mono';
                 
@@ -236,8 +244,11 @@
             })[character]);
         }
 
-        checkUser();
-        fetchLeaderboard();
+        async function initializeLeaderboard() {
+            if (await checkUser()) await fetchLeaderboard();
+        }
+
+        initializeLeaderboard();
     </script>
 </body>
 

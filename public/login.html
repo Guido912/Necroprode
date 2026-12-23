@@ -133,9 +133,10 @@
             100% { width: 100%; }
         }
     </style>
+    <link rel="stylesheet" href="/styles.css">
 </head>
 
-<body class="flex items-center justify-center min-h-screen bg-dark">
+<body class="app-page app-page--auth flex items-center justify-center min-h-screen bg-dark">
 
     <!-- Modal de éxito -->
     <div id="successModal" class="modal-overlay">
@@ -154,25 +155,42 @@
         </div>
     </div>
 
-    <div class="w-full max-w-md p-8 rounded-lg shadow-xl bg-surface border border-gray-800">
-        <h2 class="text-3xl font-bold text-center mb-6 text-primary tracking-widest" id="formTitle">INICIAR SESIÓN</h2>
+    <main class="auth-card w-full max-w-md p-8 rounded-lg shadow-xl bg-surface border border-gray-800">
+        <p class="auth-brand">NECROPRODE</p>
+        <h2 class="auth-title text-2xl font-bold text-center text-white" id="formTitle">Bienvenido de nuevo</h2>
+        <p class="auth-subtitle" id="authSubtitle">Iniciá sesión para volver a tus predicciones.</p>
+
+        <div class="auth-mode-switch" role="group" aria-label="Elegí cómo continuar">
+            <button id="loginModeBtn" type="button" class="auth-mode-btn" aria-pressed="true">Iniciar sesión</button>
+            <button id="registerModeBtn" type="button" class="auth-mode-btn" aria-pressed="false">Crear cuenta</button>
+        </div>
 
         <div id="alert" class="hidden mb-4 p-3 rounded bg-red-900/50 border border-red-500 text-red-200 text-sm"></div>
 
         <form id="authForm" class="space-y-5">
             <div>
-                <label class="block text-sm font-medium mb-1 text-gray-400">Usuario</label>
+                <label for="username" class="block text-sm font-medium mb-1 text-gray-400">Usuario</label>
                 <input type="text" id="username" 
                     class="input-dark w-full px-4 py-2 rounded" 
                     placeholder="Tu nombre de usuario"
+                    autocomplete="username"
                     required>
             </div>
             <div>
-                <label class="block text-sm font-medium mb-1 text-gray-400">Contraseña</label>
+                <label for="password" class="block text-sm font-medium mb-1 text-gray-400">Contraseña</label>
                 <input type="password" id="password" 
                     class="input-dark w-full px-4 py-2 rounded" 
                     placeholder="••••••••"
+                    autocomplete="current-password"
                     required>
+            </div>
+            <div id="confirmPasswordField" class="hidden">
+                <label for="confirmPassword" class="block text-sm font-medium mb-1 text-gray-400">Confirmar contraseña</label>
+                <input type="password" id="confirmPassword"
+                    class="input-dark w-full px-4 py-2 rounded"
+                    placeholder="Repetí tu contraseña"
+                    autocomplete="new-password">
+                <p id="passwordMatchMessage" class="auth-password-feedback" aria-live="polite"></p>
             </div>
 
             <button type="submit"
@@ -193,19 +211,20 @@
             </a>
         </div>
 
-        <div class="mt-4 text-center text-sm text-gray-500">
-            <span id="toggleText">¿No tienes una cuenta?</span>
-            <button id="toggleBtn" class="text-secondary hover:underline ml-1">Registrarse</button>
-        </div>
-    </div>
+    </main>
 
     <script>
         const form = document.getElementById('authForm');
+        const submitButton = form.querySelector('[type="submit"]');
         const usernameInput = document.getElementById('username');
         const passwordInput = document.getElementById('password');
-        const toggleBtn = document.getElementById('toggleBtn');
+        const confirmPasswordInput = document.getElementById('confirmPassword');
+        const confirmPasswordField = document.getElementById('confirmPasswordField');
+        const passwordMatchMessage = document.getElementById('passwordMatchMessage');
+        const loginModeBtn = document.getElementById('loginModeBtn');
+        const registerModeBtn = document.getElementById('registerModeBtn');
         const formTitle = document.getElementById('formTitle');
-        const toggleText = document.getElementById('toggleText');
+        const authSubtitle = document.getElementById('authSubtitle');
         const alertBox = document.getElementById('alert');
         const successModal = document.getElementById('successModal');
         const progressFill = document.getElementById('progressFill');
@@ -217,7 +236,39 @@
             localStorage.setItem('token', data.token);
             localStorage.setItem('role', data.role);
             localStorage.setItem('username', data.username);
+            localStorage.setItem('displayName', data.displayName || data.username);
             window.location.href = data.role === 'admin' ? '/admin.html' : '/dashboard.html';
+        }
+
+        function setAuthMode(loginMode) {
+            isLogin = loginMode;
+            formTitle.textContent = isLogin ? 'Bienvenido de nuevo' : 'Creá tu cuenta';
+            authSubtitle.textContent = isLogin
+                ? 'Iniciá sesión para volver a tus predicciones.'
+                : 'Registrate para armar tu primera lista.';
+            loginModeBtn.setAttribute('aria-pressed', String(isLogin));
+            registerModeBtn.setAttribute('aria-pressed', String(!isLogin));
+            submitButton.textContent = isLogin ? 'CONTINUAR' : 'CREAR CUENTA';
+            passwordInput.autocomplete = isLogin ? 'current-password' : 'new-password';
+            confirmPasswordField.classList.toggle('hidden', isLogin);
+            confirmPasswordInput.required = !isLogin;
+            confirmPasswordInput.value = '';
+            updatePasswordMatchMessage();
+            alertBox.classList.add('hidden');
+        }
+
+        function updatePasswordMatchMessage() {
+            passwordMatchMessage.classList.remove('is-match', 'is-mismatch');
+            if (!confirmPasswordInput.value) {
+                passwordMatchMessage.textContent = '';
+                return;
+            }
+
+            const passwordsMatch = passwordInput.value === confirmPasswordInput.value;
+            passwordMatchMessage.textContent = passwordsMatch
+                ? 'Las contraseñas coinciden.'
+                : 'Las contraseñas no coinciden.';
+            passwordMatchMessage.classList.add(passwordsMatch ? 'is-match' : 'is-mismatch');
         }
 
         const googleErrors = {
@@ -278,10 +329,7 @@
                 successModal.classList.remove('show');
                 
                 // Cambiar a modo login
-                isLogin = true;
-                formTitle.textContent = 'INICIAR SESIÓN';
-                toggleText.textContent = "¿No tienes una cuenta?";
-                toggleBtn.textContent = 'Registrarse';
+                setAuthMode(true);
                 
                 // Limpiar formulario
                 usernameInput.value = '';
@@ -290,11 +338,14 @@
             }, 1000); // Un poco más que la animación para suavizar
         }
 
-        toggleBtn.addEventListener('click', () => {
-            isLogin = !isLogin;
-            formTitle.textContent = isLogin ? 'INICIAR SESIÓN' : 'REGISTRARSE';
-            toggleText.textContent = isLogin ? "¿No tienes una cuenta?" : "¿Ya tienes una cuenta?";
-            toggleBtn.textContent = isLogin ? 'Registrarse' : 'Iniciar Sesión';
+        loginModeBtn.addEventListener('click', () => setAuthMode(true));
+        registerModeBtn.addEventListener('click', () => setAuthMode(false));
+        passwordInput.addEventListener('input', () => {
+            updatePasswordMatchMessage();
+            alertBox.classList.add('hidden');
+        });
+        confirmPasswordInput.addEventListener('input', () => {
+            updatePasswordMatchMessage();
             alertBox.classList.add('hidden');
         });
 
@@ -302,6 +353,12 @@
             e.preventDefault();
             const username = usernameInput.value;
             const password = passwordInput.value;
+            if (!isLogin && password !== confirmPasswordInput.value) {
+                alertBox.textContent = 'Las contraseñas no coinciden.';
+                alertBox.classList.remove('hidden');
+                confirmPasswordInput.focus();
+                return;
+            }
             const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
 
             try {

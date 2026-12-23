@@ -21,13 +21,38 @@ function createAuthToken(user) {
     );
 }
 
+function normalizeDisplayName(value) {
+    if (typeof value !== 'string') return null;
+    const normalizedValue = value.normalize('NFKC');
+    if (/[\p{Cc}]/u.test(normalizedValue)) return null;
+    const displayName = normalizedValue.replace(/\s+/gu, ' ').trim();
+    if (!displayName || displayName.length > 50) return null;
+    return displayName;
+}
+
+function getDisplayName(user) {
+    return normalizeDisplayName(user.display_name) || user.username;
+}
+
+async function ensureGoogleDisplayName(user, profileName) {
+    if (normalizeDisplayName(user.display_name)) return user;
+    const displayName = normalizeDisplayName(profileName);
+    if (!displayName) return user;
+
+    await db.query(
+        'UPDATE users SET display_name = ? WHERE id = ? AND display_name IS NULL',
+        [displayName, user.id]
+    );
+    return { ...user, display_name: displayName };
+}
+
 async function findOrCreateGoogleUser(profile) {
     const [existingUsers] = await db.query(
-        'SELECT id, username, role FROM users WHERE google_id = ?',
+        'SELECT id, username, display_name, role FROM users WHERE google_id = ?',
         [profile.googleId]
     );
     if (existingUsers.length) {
-        return existingUsers[0];
+        return ensureGoogleDisplayName(existingUsers[0], profile.name);
     }
 
     const [emailUsers] = await db.query('SELECT id FROM users WHERE email = ?', [profile.email]);
@@ -50,11 +75,11 @@ async function findOrCreateGoogleUser(profile) {
             : `${baseUsername.slice(0, 210)}_${crypto.randomBytes(4).toString('hex')}`;
         try {
             await db.query(
-                'INSERT INTO users (username, password_hash, email, google_id) VALUES (?, ?, ?, ?)',
-                [username, passwordHash, profile.email, profile.googleId]
+                'INSERT INTO users (username, display_name, password_hash, email, google_id) VALUES (?, ?, ?, ?, ?)',
+                [username, normalizeDisplayName(profile.name), passwordHash, profile.email, profile.googleId]
             );
             const [createdUsers] = await db.query(
-                'SELECT id, username, role FROM users WHERE google_id = ?',
+                'SELECT id, username, display_name, role FROM users WHERE google_id = ?',
                 [profile.googleId]
             );
             if (!createdUsers.length) {
@@ -67,11 +92,11 @@ async function findOrCreateGoogleUser(profile) {
             }
 
             const [racedUsers] = await db.query(
-                'SELECT id, username, role FROM users WHERE google_id = ?',
+                'SELECT id, username, display_name, role FROM users WHERE google_id = ?',
                 [profile.googleId]
             );
             if (racedUsers.length) {
-                return racedUsers[0];
+                return ensureGoogleDisplayName(racedUsers[0], profile.name);
             }
 
             const [racedEmails] = await db.query('SELECT id FROM users WHERE email = ?', [profile.email]);
@@ -139,7 +164,7 @@ router.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), async (r
 
     try {
         const [users] = await db.query(
-            'SELECT id, username, role, password_hash FROM users WHERE username = ?',
+            'SELECT id, username, display_name, role, password_hash FROM users WHERE username = ?',
             [username.trim()]
         );
         if (users.length === 0) {
@@ -155,7 +180,12 @@ router.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), async (r
 
         const token = createAuthToken(user);
 
-        res.json({ token, role: user.role, username: user.username });
+        res.json({
+            token,
+            role: user.role,
+            username: user.username,
+            displayName: getDisplayName(user)
+        });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Server error' });
@@ -251,7 +281,7 @@ router.post('/google/session', async (req, res) => {
         }
 
         const [users] = await db.query(
-            'SELECT id, username, role FROM users WHERE id = ?',
+            'SELECT id, username, display_name, role FROM users WHERE id = ?',
             [decoded.id]
         );
         if (!users.length) {
@@ -262,7 +292,8 @@ router.post('/google/session', async (req, res) => {
         res.json({
             token: createAuthToken(user),
             role: user.role,
-            username: user.username
+            username: user.username,
+            displayName: getDisplayName(user)
         });
     } catch (error) {
         if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
@@ -276,13 +307,47 @@ router.post('/google/session', async (req, res) => {
 // Get current user info (including score)
 router.get('/me', verifyToken, async (req, res) => {
     try {
-        const [users] = await db.query('SELECT id, username, role, total_score FROM users WHERE id = ?', [req.user.id]);
+        const [users] = await db.query(
+            'SELECT id, username, display_name, role, total_score FROM users WHERE id = ?',
+            [req.user.id]
+        );
         if (users.length === 0) {
             return res.status(404).json({ message: 'User not found' });
         }
-        res.json(users[0]);
+        const user = users[0];
+        res.json({
+            id: user.id,
+            username: user.username,
+            displayName: getDisplayName(user),
+            role: user.role,
+            total_score: user.total_score
+        });
     } catch (error) {
         console.error(error);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+router.put('/me', verifyToken, async (req, res) => {
+    const displayName = normalizeDisplayName(req.body?.displayName);
+    if (!displayName) {
+        return res.status(400).json({
+            message: 'El nombre visible debe tener entre 1 y 50 caracteres y no incluir controles.'
+        });
+    }
+
+    try {
+        const [result] = await db.query(
+            'UPDATE users SET display_name = ? WHERE id = ?',
+            [displayName, req.user.id]
+        );
+        if (result.affectedRows === 0) {
+            const [users] = await db.query('SELECT id FROM users WHERE id = ?', [req.user.id]);
+            if (!users.length) return res.status(404).json({ message: 'User not found' });
+        }
+        res.json({ displayName });
+    } catch (error) {
+        console.error('Error updating profile display name:', error);
         res.status(500).json({ message: 'Server error' });
     }
 });

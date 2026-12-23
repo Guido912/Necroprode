@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(255) NOT NULL UNIQUE,
+    display_name VARCHAR(50) NULL,
     password_hash VARCHAR(255) NOT NULL,
     email VARCHAR(255) NULL UNIQUE,
     google_id VARCHAR(255) NULL UNIQUE,

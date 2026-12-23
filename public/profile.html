@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi perfil - Necroprode</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#121212',
+                        primary: '#bb86fc',
+                        secondary: '#03dac6',
+                        surface: '#1e1e1e',
+                        error: '#cf6679'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+
+<body class="app-page bg-dark min-h-screen">
+    <nav class="app-nav bg-surface border-b border-gray-800 p-4 mb-8">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-6">
+                <h1 class="text-2xl font-bold text-primary tracking-widest">NECROPRODE</h1>
+                <div id="profileNavLinks" class="flex items-center gap-4">
+                    <a id="profileDashboardLink" href="/dashboard.html" class="text-gray-400 hover:text-white transition">Mi Lista</a>
+                    <a id="profileLeaderboardLink" href="/leaderboard.html" class="text-gray-400 hover:text-white transition">Leaderboard</a>
+                </div>
+            </div>
+            <details class="app-account-menu" aria-label="Menú de cuenta">
+                <summary class="app-account-trigger">
+                    <span class="app-account-avatar" data-account-initial aria-hidden="true">?</span>
+                    <span class="app-account-name" data-account-name>Usuario</span>
+                    <svg class="app-account-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+                    </svg>
+                </summary>
+                <div class="app-account-popover">
+                    <a href="/profile.html" class="app-account-item" aria-current="page">Mi perfil</a>
+                    <div class="app-account-divider" role="separator"></div>
+                    <button id="logoutBtn" type="button" class="app-account-item app-account-logout">Cerrar sesión</button>
+                </div>
+            </details>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 max-w-2xl">
+        <section class="bg-surface p-6 sm:p-8 rounded-lg border border-gray-800">
+            <div class="flex items-center gap-4 mb-6">
+                <div id="profileInitial" class="profile-avatar" aria-hidden="true">?</div>
+                <div>
+                    <p class="text-secondary text-sm font-semibold tracking-wide uppercase">Tu cuenta</p>
+                    <h2 class="text-2xl font-bold text-white">Mi perfil</h2>
+                </div>
+            </div>
+
+            <p class="text-gray-400 mb-6">
+                Elegí cómo querés aparecer en el leaderboard. Tu email es privado y este cambio no modifica tu forma de iniciar sesión.
+            </p>
+
+            <div id="profileMessage" class="hidden mb-5 p-3 rounded text-sm" role="status" aria-live="polite"></div>
+
+            <form id="profileForm" class="space-y-5">
+                <div>
+                    <label for="displayName" class="block text-gray-300 font-medium mb-2">Nombre visible</label>
+                    <input id="displayName" name="displayName" type="text" maxlength="50" required
+                        autocomplete="name" class="input-dark w-full px-4 py-3"
+                        aria-describedby="displayNameHelp">
+                    <p id="displayNameHelp" class="text-gray-500 text-sm mt-2">
+                        Entre 1 y 50 caracteres. No tiene que ser único.
+                    </p>
+                </div>
+
+                <button id="saveProfileBtn" type="submit"
+                    class="bg-primary text-dark font-bold px-5 py-3 rounded-lg">
+                    Guardar cambios
+                </button>
+            </form>
+        </section>
+    </main>
+
+    <script src="/account-menu.js"></script>
+    <script>
+        const token = localStorage.getItem('token');
+        const profileForm = document.getElementById('profileForm');
+        const displayNameInput = document.getElementById('displayName');
+        const saveProfileBtn = document.getElementById('saveProfileBtn');
+        const profileMessage = document.getElementById('profileMessage');
+        const profileInitial = document.getElementById('profileInitial');
+
+        if (!token) window.location.href = '/login.html';
+
+        function updateProfileInitial(name) {
+            profileInitial.textContent = Array.from(name.trim())[0]?.toLocaleUpperCase() || '?';
+        }
+
+        function showProfileMessage(message, isError) {
+            profileMessage.textContent = message;
+            profileMessage.classList.remove('hidden', 'text-red-200', 'bg-red-900/40', 'text-secondary', 'bg-emerald-900/30');
+            profileMessage.classList.add(isError ? 'text-red-200' : 'text-secondary');
+            profileMessage.classList.add(isError ? 'bg-red-900/40' : 'bg-emerald-900/30');
+        }
+
+        async function loadProfile() {
+            try {
+                const response = await fetch('/api/auth/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.status === 401) {
+                    localStorage.clear();
+                    window.location.href = '/login.html';
+                    return;
+                }
+                if (!response.ok) throw new Error('No se pudo cargar tu perfil.');
+
+                const user = await response.json();
+                const displayName = user.displayName || user.username;
+                setAccountMenuName(displayName);
+                displayNameInput.value = displayName;
+                updateProfileInitial(displayName);
+                localStorage.setItem('displayName', displayName);
+                if (user.role === 'admin') {
+                    document.getElementById('profileDashboardLink').href = '/admin.html';
+                    document.getElementById('profileDashboardLink').textContent = 'Administración';
+                    document.getElementById('profileLeaderboardLink').classList.add('hidden');
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+                showProfileMessage(error.message || 'No se pudo cargar tu perfil.', true);
+                saveProfileBtn.disabled = true;
+            }
+        }
+
+        displayNameInput.addEventListener('input', () => {
+            updateProfileInitial(displayNameInput.value || '?');
+        });
+
+        profileForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            saveProfileBtn.disabled = true;
+            profileMessage.classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/auth/me', {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ displayName: displayNameInput.value })
+                });
+                const data = await response.json();
+                if (response.status === 401) {
+                    localStorage.clear();
+                    window.location.href = '/login.html';
+                    return;
+                }
+                if (!response.ok) throw new Error(data.message || 'No se pudo guardar el perfil.');
+
+                displayNameInput.value = data.displayName;
+                setAccountMenuName(data.displayName);
+                updateProfileInitial(data.displayName);
+                localStorage.setItem('displayName', data.displayName);
+                showProfileMessage('Tu nombre visible se guardó.', false);
+            } catch (error) {
+                console.error('Error saving profile:', error);
+                showProfileMessage(error.message || 'No se pudo guardar el perfil.', true);
+            } finally {
+                saveProfileBtn.disabled = false;
+            }
+        });
+
+        loadProfile();
+    </script>
+</body>
+
+</html>

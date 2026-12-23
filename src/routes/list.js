@@ -69,10 +69,10 @@ router.get('/leaderboard', verifyToken, async (req, res) => {
 
         // Obtener todos los usuarios excepto admin, ordenados por puntuación
         const [users] = await db.query(`
-            SELECT id, username, total_score 
+            SELECT id, COALESCE(NULLIF(display_name, ''), username) AS username, total_score
             FROM users 
             WHERE role != 'admin' 
-            ORDER BY total_score DESC, username ASC
+            ORDER BY total_score DESC, username ASC, id ASC
         `);
 
         // Para cada usuario, obtener su lista de predicciones
@@ -87,6 +87,7 @@ router.get('/leaderboard', verifyToken, async (req, res) => {
             return {
                 rank: index + 1,
                 username: user.username,
+                isCurrentUser: String(user.id) === String(req.user.id),
                 total_score: user.total_score || 0,
                 predictions: list
             };
