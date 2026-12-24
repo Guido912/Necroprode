@@ -78,12 +78,52 @@
                         Entre 1 y 50 caracteres. No tiene que ser único.
                     </p>
                 </div>
+                <div>
+                    <label for="profileEmail" class="block text-gray-300 font-medium mb-2">Email de recuperación</label>
+                    <input id="profileEmail" name="email" type="email" maxlength="255"
+                        autocomplete="email" class="input-dark w-full px-4 py-3"
+                        aria-describedby="profileEmailHelp">
+                    <p id="profileEmailHelp" class="text-gray-500 text-sm mt-2">
+                        Privado. Se usa únicamente para enviarte enlaces de recuperación.
+                    </p>
+                </div>
 
                 <button id="saveProfileBtn" type="submit"
                     class="bg-primary text-dark font-bold px-5 py-3 rounded-lg">
                     Guardar cambios
                 </button>
             </form>
+
+            <div class="border-t border-gray-800 mt-8 pt-8">
+                <h3 class="text-xl font-bold text-white mb-2">Cambiar contraseña</h3>
+                <p class="text-gray-500 text-sm mb-5">Necesitás la contraseña actual para definir una nueva.</p>
+                <div id="passwordMessage" class="hidden mb-5 p-3 rounded text-sm" role="status" aria-live="polite"></div>
+                <form id="passwordForm" class="space-y-5">
+                    <div>
+                        <label for="currentPassword" class="block text-gray-300 font-medium mb-2">Contraseña actual</label>
+                        <input id="currentPassword" type="password" required
+                            autocomplete="current-password" class="input-dark w-full px-4 py-3">
+                    </div>
+                    <div>
+                        <label for="newPassword" class="block text-gray-300 font-medium mb-2">Contraseña nueva</label>
+                        <input id="newPassword" type="password" required
+                            autocomplete="new-password" class="input-dark w-full px-4 py-3">
+                    </div>
+                    <div>
+                        <label for="confirmNewPassword" class="block text-gray-300 font-medium mb-2">Confirmar contraseña nueva</label>
+                        <input id="confirmNewPassword" type="password" required
+                            autocomplete="new-password" class="input-dark w-full px-4 py-3">
+                    </div>
+                    <button id="changePasswordBtn" type="submit"
+                        class="border border-primary text-primary font-bold px-5 py-3 rounded-lg hover:bg-primary hover:text-dark transition">
+                        Cambiar contraseña
+                    </button>
+                    <button id="sendResetLinkBtn" type="button"
+                        class="block text-secondary underline underline-offset-4 hover:text-white transition">
+                        No recuerdo mi contraseña: enviarme un enlace para restablecerla
+                    </button>
+                </form>
+            </div>
         </section>
     </main>
 
@@ -95,6 +135,12 @@
         const saveProfileBtn = document.getElementById('saveProfileBtn');
         const profileMessage = document.getElementById('profileMessage');
         const profileInitial = document.getElementById('profileInitial');
+        const profileEmailInput = document.getElementById('profileEmail');
+        const passwordForm = document.getElementById('passwordForm');
+        const passwordMessage = document.getElementById('passwordMessage');
+        const changePasswordBtn = document.getElementById('changePasswordBtn');
+        const sendResetLinkBtn = document.getElementById('sendResetLinkBtn');
+        let profileUsername = localStorage.getItem('username') || '';
 
         if (!token) window.location.href = '/login.html';
 
@@ -122,9 +168,11 @@
                 if (!response.ok) throw new Error('No se pudo cargar tu perfil.');
 
                 const user = await response.json();
+                profileUsername = user.username;
                 const displayName = user.displayName || user.username;
                 setAccountMenuName(displayName);
                 displayNameInput.value = displayName;
+                profileEmailInput.value = user.email || '';
                 updateProfileInitial(displayName);
                 localStorage.setItem('displayName', displayName);
                 if (user.role === 'admin') {
@@ -155,7 +203,10 @@
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ displayName: displayNameInput.value })
+                    body: JSON.stringify({
+                        displayName: displayNameInput.value,
+                        email: profileEmailInput.value
+                    })
                 });
                 const data = await response.json();
                 if (response.status === 401) {
@@ -166,15 +217,85 @@
                 if (!response.ok) throw new Error(data.message || 'No se pudo guardar el perfil.');
 
                 displayNameInput.value = data.displayName;
+                profileEmailInput.value = data.email || '';
                 setAccountMenuName(data.displayName);
                 updateProfileInitial(data.displayName);
                 localStorage.setItem('displayName', data.displayName);
-                showProfileMessage('Tu nombre visible se guardó.', false);
+                showProfileMessage('Tu perfil se guardó.', false);
             } catch (error) {
                 console.error('Error saving profile:', error);
                 showProfileMessage(error.message || 'No se pudo guardar el perfil.', true);
             } finally {
                 saveProfileBtn.disabled = false;
+            }
+        });
+
+        passwordForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmNewPassword = document.getElementById('confirmNewPassword').value;
+            if (newPassword !== confirmNewPassword) {
+                passwordMessage.textContent = 'Las contraseñas nuevas no coinciden.';
+                passwordMessage.className = 'mb-5 p-3 rounded text-sm text-red-200 bg-red-900/40';
+                return;
+            }
+
+            changePasswordBtn.disabled = true;
+            passwordMessage.className = 'hidden';
+            try {
+                const response = await fetch('/api/auth/password', {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ currentPassword, newPassword })
+                });
+                const data = await response.json();
+                if (response.status === 401) {
+                    localStorage.clear();
+                    window.location.href = '/login.html';
+                    return;
+                }
+                if (!response.ok) throw new Error(data.message || 'No se pudo cambiar la contraseña.');
+
+                passwordForm.reset();
+                passwordMessage.textContent = data.message;
+                passwordMessage.className = 'mb-5 p-3 rounded text-sm text-secondary bg-emerald-900/30';
+            } catch (error) {
+                passwordMessage.textContent = error.message || 'No se pudo cambiar la contraseña.';
+                passwordMessage.className = 'mb-5 p-3 rounded text-sm text-red-200 bg-red-900/40';
+            } finally {
+                changePasswordBtn.disabled = false;
+            }
+        });
+
+        sendResetLinkBtn.addEventListener('click', async () => {
+            if (!profileEmailInput.value) {
+                passwordMessage.textContent = 'Primero agregá y guardá un email de recuperación en tu perfil.';
+                passwordMessage.className = 'mb-5 p-3 rounded text-sm text-red-200 bg-red-900/40';
+                return;
+            }
+
+            sendResetLinkBtn.disabled = true;
+            passwordMessage.className = 'hidden';
+            try {
+                const response = await fetch('/api/auth/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: profileUsername, email: profileEmailInput.value })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'No se pudo enviar el enlace.');
+
+                passwordMessage.textContent = data.message;
+                passwordMessage.className = 'mb-5 p-3 rounded text-sm text-secondary bg-emerald-900/30';
+            } catch (error) {
+                passwordMessage.textContent = error.message || 'No se pudo enviar el enlace.';
+                passwordMessage.className = 'mb-5 p-3 rounded text-sm text-red-200 bg-red-900/40';
+            } finally {
+                sendResetLinkBtn.disabled = false;
             }
         });
 

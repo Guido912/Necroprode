@@ -119,10 +119,10 @@ El frontend guarda `token`, `role`, `username` y `displayName` en `localStorage`
 
 | Método | Ruta | Acceso | Uso |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Público, limitado por IP | Crea cuenta con contraseña hasheada con bcrypt. |
+| `POST` | `/api/auth/register` | Público, limitado por IP | Crea cuenta con usuario, email único y contraseña hasheada con bcrypt. |
 | `POST` | `/api/auth/login` | Público, limitado por IP | Valida credenciales y devuelve JWT. |
-| `GET` | `/api/auth/me` | JWT | Devuelve identidad, nombre visible y puntaje; no devuelve el email. |
-| `PUT` | `/api/auth/me` | JWT | Actualiza el nombre visible del usuario autenticado. |
+| `GET` | `/api/auth/me` | JWT | Devuelve identidad, email privado, nombre visible y puntaje del usuario autenticado. |
+| `PUT` | `/api/auth/me` | JWT | Actualiza el nombre visible y el email privado del usuario autenticado. |
 | `GET` | `/api/auth/google/status` | Público | Indica si Google OAuth está configurado. |
 | `GET` | `/api/auth/google` | Público | Inicia el flujo de Google. |
 | `GET` | `/api/auth/google/callback` | Callback de Google | Valida el resultado y crea una sesión de login breve. |
@@ -142,10 +142,11 @@ El registro está limitado a 5 intentos por hora, el login a 10 por 15 minutos y
 
 ### Contraseña
 
-1. El registro valida usuario y contraseña; la contraseña debe tener entre 12 y 72 bytes UTF-8.
-2. bcrypt con factor de costo 12 guarda únicamente el hash.
-3. El login compara la contraseña con bcrypt y firma un JWT HS256 de una hora con ID, username y rol.
-4. El navegador envía el JWT en cada petición protegida.
+1. El registro exige usuario, email válido y contraseña no vacíos. Guarda el email para recuperación futura; Google almacena el email verificado que entrega OAuth.
+2. Las contraseñas se preprocesan antes de aplicar bcrypt para no imponer límites de longitud y mantener compatibilidad con hashes anteriores.
+3. bcrypt con factor de costo 12 guarda únicamente el hash.
+4. El login compara la contraseña con bcrypt y firma un JWT HS256 de una hora con ID, username y rol.
+5. El navegador envía el JWT en cada petición protegida.
 
 ### Google OAuth opcional
 
@@ -211,7 +212,7 @@ erDiagram
 ```
 
 - `users` representa cuentas de jugador y administradores; `total_score` contiene el total usado para ordenar el leaderboard.
-- `username` identifica la cuenta y no cambia al editar el perfil. `display_name` es opcional, puede repetirse y se muestra públicamente; si falta, se usa `username` como fallback. El email no se expone en el perfil ni en el leaderboard.
+- `username` identifica la cuenta y no cambia al editar el perfil. `display_name` es opcional, puede repetirse y se muestra públicamente; si falta, se usa `username` como fallback. El email se guarda para recuperación futura y no se publica en el leaderboard; cuentas existentes pueden no tenerlo.
 - `people` identifica a una persona mediante su ID Wikidata, nombre canónico y estado. `status` puede ser `alive`, `deceased` o `unknown`.
 - `person_aliases` conserva variantes normalizadas para resolver nombres equivalentes.
 - `lists` contiene las predicciones actuales de cada usuario. El vínculo con `people` puede ser nulo para compatibilidad con datos anteriores.

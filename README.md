@@ -3,7 +3,7 @@
 **Necroprode** is a dark, minimalist death prediction game where users create lists of celebrities they predict might pass away within a given timeframe.
 
 ## Features
-- **User Authentication**: Secure registration, password login, and optional Google sign-in and registration.
+- **User Authentication**: Secure registration with a required private email, password login, and optional Google sign-in and registration.
 - **List Management**: Create and edit a list of up to 10 names.
 - **Deadlines**: Lists lock automatically after a configured deadline.
 - **Admin Panel**: Manage users and assign ages to deceased celebrities to calculate scores.
@@ -26,6 +26,22 @@ http://localhost:3000/api/auth/google/callback
 ```
 
 Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_CALLBACK_URL` in `.env`. For production, use the public HTTPS callback URL, for example `https://your-domain/api/auth/google/callback`. Leave these values empty to keep password login only.
+
+### Recuperación de contraseña (opcional)
+
+Los usuarios pueden cambiar su contraseña desde el perfil ingresando la contraseña actual. Para que el enlace de "¿Olvidaste tu contraseña?" pueda enviarse por email, configurá SMTP:
+
+```text
+PUBLIC_APP_URL=https://tu-dominio.com
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=usuario
+SMTP_PASS=contraseña
+SMTP_FROM=no-reply@tu-dominio.com
+```
+
+Cada enlace vence a los 30 minutos y solo puede utilizarse una vez. Sin SMTP configurado, la aplicación no revela si existe la cuenta y registra una advertencia en el servidor.
 
 ### Admin User
 

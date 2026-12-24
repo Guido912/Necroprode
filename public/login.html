@@ -183,6 +183,27 @@
                     placeholder="••••••••"
                     autocomplete="current-password"
                     required>
+                <p id="passwordHelp" class="hidden text-gray-500 text-sm mt-2">
+                    No hay límite de longitud. La contraseña no puede estar vacía.
+                </p>
+            </div>
+            <div id="emailField" class="hidden">
+                <label for="email" class="block text-sm font-medium mb-1 text-gray-400">Email</label>
+                <input type="email" id="email"
+                    class="input-dark w-full px-4 py-2 rounded"
+                    placeholder="tu@email.com"
+                    autocomplete="email"
+                    aria-describedby="emailHelp">
+                <p id="emailHelp" class="text-gray-500 text-sm mt-2">
+                    Es privado y quedará asociado a tu cuenta para recuperación.
+                </p>
+            </div>
+            <div id="forgotPasswordField" class="hidden">
+                <label for="recoveryEmail" class="block text-sm font-medium mb-1 text-gray-400">Email de recuperación</label>
+                <input type="email" id="recoveryEmail"
+                    class="input-dark w-full px-4 py-2 rounded"
+                    placeholder="tu@email.com"
+                    autocomplete="email">
             </div>
             <div id="confirmPasswordField" class="hidden">
                 <label for="confirmPassword" class="block text-sm font-medium mb-1 text-gray-400">Confirmar contraseña</label>
@@ -192,6 +213,15 @@
                     autocomplete="new-password">
                 <p id="passwordMatchMessage" class="auth-password-feedback" aria-live="polite"></p>
             </div>
+
+            <button id="forgotPasswordBtn" type="button"
+                class="block w-full text-left text-sm text-secondary underline underline-offset-4 hover:text-white transition">
+                ¿Olvidaste tu contraseña? Restablecela por email
+            </button>
+            <button id="backToLoginBtn" type="button"
+                class="hidden text-sm text-secondary hover:text-white transition">
+                Volver a iniciar sesión
+            </button>
 
             <button type="submit"
                 class="btn-primary w-full text-dark font-bold py-2 px-4 rounded transition">
@@ -221,6 +251,13 @@
         const confirmPasswordInput = document.getElementById('confirmPassword');
         const confirmPasswordField = document.getElementById('confirmPasswordField');
         const passwordMatchMessage = document.getElementById('passwordMatchMessage');
+        const passwordHelp = document.getElementById('passwordHelp');
+        const emailField = document.getElementById('emailField');
+        const emailInput = document.getElementById('email');
+        const forgotPasswordField = document.getElementById('forgotPasswordField');
+        const recoveryEmailInput = document.getElementById('recoveryEmail');
+        const forgotPasswordBtn = document.getElementById('forgotPasswordBtn');
+        const backToLoginBtn = document.getElementById('backToLoginBtn');
         const loginModeBtn = document.getElementById('loginModeBtn');
         const registerModeBtn = document.getElementById('registerModeBtn');
         const formTitle = document.getElementById('formTitle');
@@ -231,6 +268,7 @@
         const googleLoginSection = document.getElementById('googleLoginSection');
 
         let isLogin = true;
+        let authMode = 'login';
 
         function storeLogin(data) {
             localStorage.setItem('token', data.token);
@@ -242,6 +280,7 @@
 
         function setAuthMode(loginMode) {
             isLogin = loginMode;
+            authMode = isLogin ? 'login' : 'register';
             formTitle.textContent = isLogin ? 'Bienvenido de nuevo' : 'Creá tu cuenta';
             authSubtitle.textContent = isLogin
                 ? 'Iniciá sesión para volver a tus predicciones.'
@@ -250,11 +289,65 @@
             registerModeBtn.setAttribute('aria-pressed', String(!isLogin));
             submitButton.textContent = isLogin ? 'CONTINUAR' : 'CREAR CUENTA';
             passwordInput.autocomplete = isLogin ? 'current-password' : 'new-password';
+            passwordInput.placeholder = '••••••••';
+            passwordInput.required = true;
+            usernameInput.required = true;
             confirmPasswordField.classList.toggle('hidden', isLogin);
             confirmPasswordInput.required = !isLogin;
             confirmPasswordInput.value = '';
+            passwordHelp.classList.toggle('hidden', isLogin);
+            emailField.classList.toggle('hidden', isLogin);
+            emailInput.required = !isLogin;
+            forgotPasswordField.classList.add('hidden');
+            recoveryEmailInput.required = false;
+            forgotPasswordBtn.classList.toggle('hidden', !isLogin);
+            backToLoginBtn.classList.add('hidden');
+            document.querySelector('label[for="username"]').parentElement.classList.remove('hidden');
+            passwordInput.parentElement.classList.remove('hidden');
             updatePasswordMatchMessage();
             alertBox.classList.add('hidden');
+        }
+
+        function setForgotMode() {
+            authMode = 'forgot';
+            formTitle.textContent = 'Recuperá tu contraseña';
+            authSubtitle.textContent = 'Ingresá tu usuario y email para solicitar el enlace de recuperación.';
+            document.querySelector('label[for="username"]').parentElement.classList.remove('hidden');
+            passwordInput.parentElement.classList.add('hidden');
+            passwordInput.required = false;
+            passwordHelp.classList.add('hidden');
+            confirmPasswordField.classList.add('hidden');
+            confirmPasswordInput.required = false;
+            emailField.classList.add('hidden');
+            forgotPasswordField.classList.remove('hidden');
+            recoveryEmailInput.required = true;
+            forgotPasswordBtn.classList.add('hidden');
+            backToLoginBtn.classList.remove('hidden');
+            loginModeBtn.setAttribute('aria-pressed', 'false');
+            registerModeBtn.setAttribute('aria-pressed', 'false');
+            submitButton.textContent = 'ENVIAR INSTRUCCIONES';
+            alertBox.classList.add('hidden');
+        }
+
+        function setResetMode(token) {
+            authMode = 'reset';
+            formTitle.textContent = 'Creá una contraseña nueva';
+            authSubtitle.textContent = 'El enlace vence a los 30 minutos.';
+            document.querySelector('label[for="username"]').parentElement.classList.add('hidden');
+            usernameInput.required = false;
+            passwordInput.parentElement.classList.remove('hidden');
+            passwordInput.placeholder = 'Nueva contraseña';
+            passwordInput.autocomplete = 'new-password';
+            passwordHelp.classList.add('hidden');
+            confirmPasswordField.classList.remove('hidden');
+            confirmPasswordInput.required = true;
+            emailField.classList.add('hidden');
+            forgotPasswordField.classList.add('hidden');
+            forgotPasswordBtn.classList.add('hidden');
+            backToLoginBtn.classList.remove('hidden');
+            submitButton.textContent = 'RESTABLECER CONTRASEÑA';
+            loginModeBtn.setAttribute('aria-pressed', 'false');
+            registerModeBtn.setAttribute('aria-pressed', 'false');
         }
 
         function updatePasswordMatchMessage() {
@@ -278,6 +371,9 @@
             google_account_conflict: 'Este correo de Google ya está asociado a otra cuenta.'
         };
         const query = new URLSearchParams(window.location.search);
+        if (query.get('reset')) {
+            setResetMode(query.get('reset'));
+        }
         if (googleErrors[query.get('error')]) {
             alertBox.textContent = googleErrors[query.get('error')];
             alertBox.classList.remove('hidden');
@@ -340,6 +436,11 @@
 
         loginModeBtn.addEventListener('click', () => setAuthMode(true));
         registerModeBtn.addEventListener('click', () => setAuthMode(false));
+        forgotPasswordBtn.addEventListener('click', setForgotMode);
+        backToLoginBtn.addEventListener('click', () => {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            setAuthMode(true);
+        });
         passwordInput.addEventListener('input', () => {
             updatePasswordMatchMessage();
             alertBox.classList.add('hidden');
@@ -353,19 +454,33 @@
             e.preventDefault();
             const username = usernameInput.value;
             const password = passwordInput.value;
-            if (!isLogin && password !== confirmPasswordInput.value) {
+            if ((authMode === 'register' || authMode === 'reset') && password !== confirmPasswordInput.value) {
                 alertBox.textContent = 'Las contraseñas no coinciden.';
                 alertBox.classList.remove('hidden');
                 confirmPasswordInput.focus();
                 return;
             }
-            const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+
+            let endpoint;
+            let body;
+            if (authMode === 'forgot') {
+                endpoint = '/api/auth/forgot-password';
+                body = { username, email: recoveryEmailInput.value };
+            } else if (authMode === 'reset') {
+                endpoint = '/api/auth/reset-password';
+                body = { token: query.get('reset'), password };
+            } else {
+                endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+                body = isLogin
+                    ? { username, password }
+                    : { username, password, email: emailInput.value };
+            }
 
             try {
                 const res = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
+                    body: JSON.stringify(body)
                 });
 
                 const data = await res.json();
@@ -374,7 +489,19 @@
                     throw new Error(data.message || 'Ocurrió un error');
                 }
 
-                if (isLogin) {
+                if (authMode === 'forgot') {
+                    alertBox.textContent = data.message;
+                    alertBox.classList.remove('hidden', 'bg-red-900/50', 'border-red-500', 'text-red-200');
+                    alertBox.classList.add('bg-green-900/50', 'border-green-500', 'text-green-200');
+                } else if (authMode === 'reset') {
+                    alertBox.textContent = data.message;
+                    alertBox.classList.remove('hidden', 'bg-red-900/50', 'border-red-500', 'text-red-200');
+                    alertBox.classList.add('bg-green-900/50', 'border-green-500', 'text-green-200');
+                    setTimeout(() => {
+                        window.history.replaceState({}, document.title, window.location.pathname);
+                        setAuthMode(true);
+                    }, 1200);
+                } else if (isLogin) {
                     storeLogin(data);
                 } else {
                     // Mostrar modal de éxito

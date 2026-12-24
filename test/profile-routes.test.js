@@ -26,8 +26,15 @@ let updateCount = 0;
 
 db.query = async (sql, params = []) => {
     const statement = sql.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (statement.startsWith('select id, username, display_name, role, total_score from users where id = ?')) {
+    if (statement.startsWith('select id, username, display_name, role, total_score, email from users where id = ?')) {
         return [[user], []];
+    }
+    if (statement.startsWith('update users set display_name = ?, email = ? where id = ?')) {
+        assert.equal(params[2], user.id);
+        user.display_name = params[0];
+        user.email = params[1];
+        updateCount += 1;
+        return [{ affectedRows: 1 }, []];
     }
     if (statement.startsWith('update users set display_name = ? where id = ?')) {
         assert.equal(params[1], user.id);
@@ -62,7 +69,7 @@ after(async () => {
     });
 });
 
-test('GET /me falls back to the login username without exposing the email', async () => {
+test('GET /me falls back to the login username and returns the private recovery email', async () => {
     user.display_name = null;
     const response = await fetch(`${await baseUrl}/api/auth/me`, { headers: authHeader });
 
@@ -72,7 +79,8 @@ test('GET /me falls back to the login username without exposing the email', asyn
         username: user.username,
         displayName: user.username,
         role: user.role,
-        total_score: user.total_score
+        total_score: user.total_score,
+        email: 'private@example.com'
     });
 });
 
@@ -84,7 +92,7 @@ test('PUT /me normalizes and saves an editable public display name', async () =>
     });
 
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { displayName: 'Nombre Público' });
+    assert.deepEqual(await response.json(), { displayName: 'Nombre Público', email: null });
     assert.equal(user.display_name, 'Nombre Público');
     assert.equal(user.username, 'google_generated_name');
     assert.equal(updateCount, 1);
