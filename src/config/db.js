@@ -6,6 +6,7 @@ const dbUser = process.env.DB_USER;
 const dbPassword = process.env.DB_PASSWORD;
 const dbName = process.env.DB_NAME;
 const dbPort = parseInt(process.env.DB_PORT || '3306');
+const allowPublicKeyRetrieval = process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true';
 
 // Log configuration for debugging
 console.log('📊 Configuración de base de datos:', {
@@ -47,6 +48,9 @@ const poolConfig = {
     user: dbUser,
     password: dbPassword,
     database: dbName,
+    timezone: 'Z',
+    dateStrings: ['DATE', 'DATETIME'],
+    allowPublicKeyRetrieval,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,

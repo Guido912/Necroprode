@@ -107,6 +107,39 @@ test('searchPeople filters Wikidata results to living humans', async () => {
     assert.equal(selectedPerson.age, new Date().getUTCFullYear() - 2000);
 });
 
+test('getPerson preserves Wikidata date precision for score verification', async () => {
+    global.fetch = async () => new Response(JSON.stringify({
+        entities: {
+            Q500: {
+                labels: { es: { value: 'Persona fallecida' } },
+                claims: {
+                    P31: [{ mainsnak: { datavalue: { value: { id: 'Q5' } } } }],
+                    P569: [{
+                        mainsnak: {
+                            datavalue: {
+                                value: { time: '+1960-05-10T00:00:00Z', precision: 11 }
+                            }
+                        }
+                    }],
+                    P570: [{
+                        mainsnak: {
+                            datavalue: {
+                                value: { time: '+2026-03-15T00:00:00Z', precision: 11 }
+                            }
+                        }
+                    }]
+                }
+            }
+        }
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+    const person = await wikidata.getPerson('Q500');
+    assert.equal(person.dateOfBirth, '1960-05-10');
+    assert.equal(person.dateOfDeath, '2026-03-15');
+    assert.equal(person.birthDatePrecision, 11);
+    assert.equal(person.deathDatePrecision, 11);
+});
+
 test('exposes Wikidata rate limits with a retry delay', async () => {
     let requestCount = 0;
     global.fetch = async () => {

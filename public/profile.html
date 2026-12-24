@@ -30,12 +30,16 @@
         <div class="container mx-auto flex justify-between items-center">
             <div class="flex items-center gap-6">
                 <h1 class="text-2xl font-bold text-primary tracking-widest">NECROPRODE</h1>
-                <div id="profileNavLinks" class="flex items-center gap-4">
+                <div id="profileNavLinks" class="app-nav-links" data-primary-nav>
                     <a id="profileDashboardLink" href="/dashboard.html" class="text-gray-400 hover:text-white transition">Mi Lista</a>
-                    <a id="profileLeaderboardLink" href="/leaderboard.html" class="text-gray-400 hover:text-white transition">Leaderboard</a>
+                    <a href="/sessions.html" class="text-gray-400 hover:text-white transition">Partidas</a>
+                    <a id="profileLeaderboardLink" href="/leaderboard.html" class="text-gray-400 hover:text-white transition">Leaderboard general</a>
+                    <button type="button" data-open-rules>Reglas de juego</button>
                 </div>
             </div>
-            <details class="app-account-menu" aria-label="Menú de cuenta">
+            <div class="app-nav-account">
+                <span class="app-season-status" data-season-status aria-live="off">Cargando temporada...</span>
+                <details class="app-account-menu" aria-label="Menú de cuenta">
                 <summary class="app-account-trigger">
                     <span class="app-account-avatar" data-account-initial aria-hidden="true">?</span>
                     <span class="app-account-name" data-account-name>Usuario</span>
@@ -48,7 +52,8 @@
                     <div class="app-account-divider" role="separator"></div>
                     <button id="logoutBtn" type="button" class="app-account-item app-account-logout">Cerrar sesión</button>
                 </div>
-            </details>
+                </details>
+            </div>
         </div>
     </nav>
 
@@ -127,6 +132,7 @@
         </section>
     </main>
 
+    <script src="/app-ui.js"></script>
     <script src="/account-menu.js"></script>
     <script>
         const token = localStorage.getItem('token');
@@ -179,6 +185,13 @@
                     document.getElementById('profileDashboardLink').href = '/admin.html';
                     document.getElementById('profileDashboardLink').textContent = 'Administración';
                     document.getElementById('profileLeaderboardLink').classList.add('hidden');
+                    const mobileDashboardLink = document.querySelector('.app-mobile-menu-panel a[href="/dashboard.html"]');
+                    const mobileLeaderboardLink = document.querySelector('.app-mobile-menu-panel a[href="/leaderboard.html"]');
+                    if (mobileDashboardLink) {
+                        mobileDashboardLink.href = '/admin.html';
+                        mobileDashboardLink.textContent = 'Administración';
+                    }
+                    if (mobileLeaderboardLink) mobileLeaderboardLink.classList.add('hidden');
                 }
             } catch (error) {
                 console.error('Error loading profile:', error);

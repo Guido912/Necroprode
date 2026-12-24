@@ -17,16 +17,13 @@ const listRoutes = require('../src/routes/list');
 
 db.query = async (sql, params = []) => {
     const statement = sql.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (statement.includes('from config where config_key = ?')) {
-        return [[{ config_value: '2000-01-01T00:00:00Z' }], []];
-    }
     if (statement.startsWith('select id, coalesce(nullif(display_name')) {
         return [[
             { id: 17, username: 'Nombre Público', total_score: 25 },
             { id: 29, username: 'legacy_username', total_score: 10 }
         ], []];
     }
-    if (statement.startsWith('select name, is_dead, age, calculated_points, bonus_points from lists')) {
+    if (statement.includes('from lists where session_id is null and season_year = ?')) {
         return [[], []];
     }
     throw new Error(`Unexpected database query: ${statement}; params=${JSON.stringify(params)}`);
@@ -60,9 +57,14 @@ test('leaderboard shows display names, falls back to usernames, and marks the cu
     assert.equal(response.status, 200);
     const data = await response.json();
     assert.equal(data.available, true);
-    assert.deepEqual(data.leaderboard.map(({ username, isCurrentUser }) => ({ username, isCurrentUser })), [
-        { username: 'Nombre Público', isCurrentUser: true },
-        { username: 'legacy_username', isCurrentUser: false }
-    ]);
+    assert.deepEqual(
+        data.leaderboard
+            .map(({ username, isCurrentUser }) => ({ username, isCurrentUser }))
+            .sort((left, right) => left.username.localeCompare(right.username)),
+        [
+            { username: 'legacy_username', isCurrentUser: false },
+            { username: 'Nombre Público', isCurrentUser: true }
+        ]
+    );
     assert.equal(Object.hasOwn(data.leaderboard[0], 'id'), false);
 });

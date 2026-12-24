@@ -5,7 +5,8 @@
 ## Features
 - **User Authentication**: Secure registration with a required private email, password login, and optional Google sign-in and registration.
 - **List Management**: Create and edit a list of up to 10 names.
-- **Deadlines**: Lists lock automatically after a configured deadline.
+- **Partidas**: Create public games or private games with invitation codes, keep predictions separate, and compare match standings with the global leaderboard.
+- **Deadlines**: Lists lock automatically after the global configured deadline, which also applies to partidas.
 - **Admin Panel**: Manage users and assign ages to deceased celebrities to calculate scores.
 - **Scoring System**: Automatic point calculation based on age at death (younger = more points).
 - **Dark Mode UI**: Sleek, modern interface using Tailwind CSS.

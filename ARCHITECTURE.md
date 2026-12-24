@@ -102,8 +102,10 @@ flowchart TD
     J --> A["/api/auth"]
     J --> L["/api/list"]
     J --> M["/api/admin"]
+    J --> P["/api/sessions"]
     A --> V[verifyToken cuando la ruta lo requiere]
     L --> V
+    P --> V
     M --> VA[verifyAdmin]
     V --> RH[Handler de ruta]
     VA --> RH
@@ -132,6 +134,12 @@ El frontend guarda `token`, `role`, `username` y `displayName` en `localStorage`
 | `GET` | `/api/list/people/search?q=...` | JWT, limitado por IP | Busca personas vivas en Wikidata. |
 | `GET` | `/api/list/deadline` | JWT | Lee la fecha límite global. |
 | `GET` | `/api/list/leaderboard` | JWT, después del deadline | Devuelve posiciones y predicciones puntuadas. |
+| `GET` / `POST` | `/api/sessions` | JWT de usuario | Lista partidas propias y públicas disponibles; crea una partida pública o privada. |
+| `POST` | `/api/sessions/join` | JWT de usuario | Ingresa a una partida privada con su código de invitación. |
+| `POST` | `/api/sessions/:id/join` | JWT de usuario | Ingresa a una partida pública. |
+| `GET` | `/api/sessions/:id` | Miembro | Devuelve los datos de una partida; el código privado solo se muestra a su creador. |
+| `GET` | `/api/sessions/:id/leaderboard` | Miembro, después del deadline | Devuelve la clasificación y las predicciones puntuadas de esa partida. |
+| `GET` / `POST` | `/api/list?sessionId=:id` | Miembro | Lee o reemplaza la lista independiente del usuario en una partida. Sin `sessionId`, usa la lista general. |
 | `GET` | `/api/admin/users` | Admin | Devuelve usuarios y sus entradas de lista. |
 | `POST` | `/api/admin/score` | Admin | Actualiza estado de fallecimiento, edad y puntos de una entrada. |
 | `GET` / `POST` | `/api/admin/deadline` | Admin | Lee o cambia la fecha límite global. |
@@ -165,6 +173,10 @@ Google permanece deshabilitado cuando las tres variables `GOOGLE_CLIENT_ID`, `GO
 ```mermaid
 erDiagram
     USERS ||--o{ LISTS : predicts
+    USERS ||--o{ SESSIONS : owns
+    USERS ||--o{ SESSION_MEMBERS : joins
+    SESSIONS ||--o{ SESSION_MEMBERS : includes
+    SESSIONS ||--o{ LISTS : contains
     PEOPLE ||--o{ LISTS : identifies
     PEOPLE ||--o{ PERSON_ALIASES : has
     CONFIG {
@@ -203,11 +215,24 @@ erDiagram
         int id PK
         int user_id FK
         int person_id FK
+        int session_id FK
         string name
         int age
         boolean is_dead
         int calculated_points
         int bonus_points
+    }
+    SESSIONS {
+        int id PK
+        int owner_id FK
+        string name
+        enum visibility
+        string invite_code UK
+    }
+    SESSION_MEMBERS {
+        int session_id PK, FK
+        int user_id PK, FK
+        timestamp joined_at
     }
 ```
 
@@ -215,11 +240,15 @@ erDiagram
 - `username` identifica la cuenta y no cambia al editar el perfil. `display_name` es opcional, puede repetirse y se muestra públicamente; si falta, se usa `username` como fallback. El email se guarda para recuperación futura y no se publica en el leaderboard; cuentas existentes pueden no tenerlo.
 - `people` identifica a una persona mediante su ID Wikidata, nombre canónico y estado. `status` puede ser `alive`, `deceased` o `unknown`.
 - `person_aliases` conserva variantes normalizadas para resolver nombres equivalentes.
-- `lists` contiene las predicciones actuales de cada usuario. El vínculo con `people` puede ser nulo para compatibilidad con datos anteriores.
-- `age`, `is_dead`, `calculated_points` y `bonus_points` viven actualmente en cada entrada de `lists`.
-- `config` almacena la fecha límite global como `deadline_date`.
+- `lists` contiene las predicciones actuales de cada usuario. `session_id` nulo identifica la lista general; un valor identifica una lista propia de partida. `is_captain`, `deadline_at`, `confirmed_at`, `death_date` y `age_exact` respaldan las reglas de puntuación. El vínculo con `people` puede ser nulo para compatibilidad con datos anteriores.
+- `sessions` registra partidas públicas o privadas, el modo inmutable (`mirror` o `custom`), la temporada y su cierre. Las privadas tienen un código de invitación aleatorio generado por administración.
+- `session_members` controla el acceso y conserva como retirado a quien deja una partida después del cierre.
+- `age`, `is_dead` y `calculated_points` se guardan en cada predicción; `bonus_points` queda solo por compatibilidad y no se suma al puntaje.
+- `config` permanece por compatibilidad con instalaciones anteriores; la aplicación ya no la consulta para calcular cierres.
 
-No hay tablas de sesiones/partidas, invitaciones, eventos de fallecimiento, historial de listas ni ejecución de trabajos programados. La lista del usuario se reemplaza al guardarla; no se conserva un historial de versiones.
+Todos los cierres se calculan con `America/Argentina/Buenos_Aires`. Mi Lista abre del 1 al 20 de enero y el puntaje anual corre desde el 21 de enero hasta el 31 de diciembre. Las partidas espejo heredan el cierre global; las partidas de lista propia definen su fecha de cierre al crearse.
+
+No hay eventos de fallecimiento, historial de listas ni ejecución de trabajos programados. La lista del usuario se reemplaza al guardarla; no se conserva un historial de versiones.
 
 ## 7. Flujos principales del producto
 
@@ -310,7 +339,7 @@ Variables principales:
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | App | Conexión al pool MySQL. `DB_PORT` tiene default 3306. |
 | `DB_ROOT_PASSWORD` | MySQL en Compose | Contraseña root del contenedor de base de datos. |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | App | Crea el administrador inicial; contraseña de 12–72 bytes. |
-| `DEADLINE_DATE` | App | Valor por defecto de la fecha límite si todavía no está en `config`. |
+| `America/Argentina/Buenos_Aires` | App | Zona horaria fija para temporadas, cierres y fechas límite. |
 | `CORS_ALLOWED_ORIGINS` | App | Lista separada por comas de orígenes habilitados. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | App | Habilitan Google OAuth cuando están las tres. |
 | `PORT` | App | Puerto HTTP; default 3000. |

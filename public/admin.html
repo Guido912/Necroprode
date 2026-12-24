@@ -28,9 +28,6 @@
             font-family: 'Inter', sans-serif;
         }
 
-        .modal {
-            background-color: rgba(0, 0, 0, 0.8);
-        }
     </style>
     <link rel="stylesheet" href="/styles.css">
 </head>
@@ -40,6 +37,10 @@
     <nav class="app-nav bg-surface border-b border-gray-800 p-4 mb-8">
         <div class="container mx-auto flex justify-between items-center">
             <h1 class="text-2xl font-bold text-primary tracking-widest">PANEL DE ADMINISTRACIÓN</h1>
+            <div class="app-nav-links" data-primary-nav>
+                <a href="/admin.html" aria-current="page">Panel</a>
+                <button type="button" data-open-rules>Reglas de juego</button>
+            </div>
             <details class="app-account-menu" aria-label="Menú de cuenta">
                 <summary class="app-account-trigger">
                     <span class="app-account-avatar" data-account-initial aria-hidden="true">?</span>
@@ -57,66 +58,112 @@
         </div>
     </nav>
 
-    <div class="container mx-auto px-4">
-        <!-- Deadline Configuration Section -->
-        <div class="bg-surface p-6 rounded-lg border border-gray-800 mb-8">
-            <h2 class="text-xl font-bold text-white mb-4">Configuración de Fecha Límite</h2>
-            <div class="flex items-end gap-4">
-                <div class="flex-1">
-                    <label class="block text-sm mb-2 text-gray-300">Fecha Límite</label>
-                    <input type="datetime-local" id="deadlineInput" 
-                        class="w-full bg-dark border border-gray-700 rounded px-3 py-2 text-white">
-                </div>
+    <main class="container mx-auto max-w-7xl px-4 pb-12">
+        <section class="app-panel app-panel--raised mb-8 p-5 sm:p-7">
+            <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <button id="saveDeadlineBtn"
-                        class="bg-primary text-dark font-bold px-6 py-2 rounded hover:bg-purple-700">
-                        Guardar Fecha
-                    </button>
+                    <p class="app-eyebrow">Temporada · ART (UTC−3)</p>
+                    <h2 class="text-2xl font-bold text-white">Calendario y partidas</h2>
+                    <p id="deadlineStatus" class="mt-2 text-sm text-gray-300" role="status" aria-live="polite">Cargando calendario global...</p>
                 </div>
+                <span class="app-season-status" data-season-status aria-live="off">Cargando temporada...</span>
             </div>
-            <p id="deadlineStatus" class="text-sm text-gray-400 mt-2"></p>
-        </div>
+            <h3 class="text-lg font-semibold text-white mb-4">Crear partida</h3>
+            <form id="createSessionForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label for="sessionName" class="block text-sm font-semibold text-gray-200">
+                    Nombre
+                    <input id="sessionName" name="name" maxlength="80" required autocomplete="off" class="input-dark mt-1 block w-full px-3 py-2 rounded">
+                </label>
+                <label for="sessionVisibility" class="block text-sm font-semibold text-gray-200">
+                    Visibilidad
+                    <select id="sessionVisibility" class="input-dark mt-1 block w-full px-3 py-2 rounded">
+                        <option value="public">Pública</option>
+                        <option value="private">Privada</option>
+                    </select>
+                </label>
+                <fieldset class="md:col-span-2">
+                    <legend class="mb-2 text-sm font-semibold text-gray-200">Modo de juego</legend>
+                    <div class="grid gap-3 md:grid-cols-2">
+                        <label class="mode-choice">
+                            <span class="flex items-start gap-3">
+                                <input id="sessionModeMirror" type="radio" name="sessionMode" value="mirror" checked aria-checked="true">
+                                <span>
+                                    <span class="block font-semibold text-white">Espejo de Mi Lista</span>
+                                    <span class="mt-1 block text-sm text-gray-300">Usa tus mismos 10 y Capitán globales. Cierra el 20/01 a las 23:59:59 ART.</span>
+                                </span>
+                            </span>
+                        </label>
+                        <label class="mode-choice">
+                            <span class="flex items-start gap-3">
+                                <input id="sessionModeCustom" type="radio" name="sessionMode" value="custom" aria-checked="false">
+                                <span>
+                                    <span class="block font-semibold text-white">Lista propia</span>
+                                    <span class="mt-1 block text-sm text-gray-300">Cada participante arma una lista independiente para esta sala.</span>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
+                <label for="sessionSeasonYear" class="block text-sm font-semibold text-gray-200">
+                    Temporada
+                    <select id="sessionSeasonYear" class="input-dark mt-1 block w-full px-3 py-2 rounded"></select>
+                </label>
+                <div id="mirrorDeadlineInfo" class="md:col-span-2 rounded border border-gray-700 p-3 text-sm text-secondary">
+                    Cierre global: 20/01 a las 23:59:59 ART. La fecha no se puede modificar en modo Espejo.
+                </div>
+                <label id="customDeadlineFields" for="customDeadlineDate" class="hidden md:col-span-2 block text-sm font-semibold text-gray-200">
+                    Fecha límite (ART)
+                    <input id="customDeadlineDate" type="date" aria-describedby="customDeadlineHelp customDeadlineValidation" class="input-dark mt-1 block w-full px-3 py-2 rounded">
+                    <span id="customDeadlineHelp" class="mt-2 block text-xs font-normal text-gray-300">Debe ser una fecha futura y no superar el 31 de diciembre de la temporada seleccionada. El cierre es a las 23:59:59 ART.</span>
+                    <span id="customDeadlineValidation" class="mt-1 block text-xs text-gray-300" role="status" aria-live="polite"></span>
+                </label>
+                <div class="md:col-span-2 flex items-center gap-4">
+                    <button id="createSessionBtn" type="submit" class="bg-primary text-dark font-bold px-6 py-2 rounded hover:bg-purple-700">
+                        Crear partida
+                    </button>
+                    <p id="sessionFormMessage" class="text-sm text-gray-300" role="status" aria-live="polite"></p>
+                </div>
+            </form>
+        </section>
 
-        <div id="usersContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <!-- User Cards -->
-        </div>
-    </div>
+        <section class="app-panel mb-8 p-5 sm:p-7" aria-labelledby="adminSessionsTitle">
+            <h2 id="adminSessionsTitle" class="text-xl font-bold text-white mb-4">Partidas y participantes</h2>
+            <div id="sessionsContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        </section>
 
-    <!-- Edit Modal -->
-    <div id="editModal" class="modal fixed inset-0 flex items-center justify-center hidden z-50">
-        <div class="bg-surface p-6 rounded-lg shadow-xl w-full max-w-sm border border-gray-700">
-            <h3 class="text-xl font-bold mb-4 text-white">Actualizar Estado</h3>
-            <p id="modalName" class="text-secondary mb-4 font-mono"></p>
+        <section aria-labelledby="usersTitle">
+            <h2 id="usersTitle" class="mb-4 text-xl font-bold text-white">Usuarios y predicciones</h2>
+            <div id="usersContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+    </main>
 
-            <div class="mb-4">
-                <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" id="isDeadInput" class="w-5 h-5 accent-primary">
-                    <span>¿Fallecido?</span>
+    <dialog id="editModal" class="app-dialog" aria-labelledby="editModalTitle">
+        <div class="app-dialog-inner">
+            <div class="app-dialog-header">
+                <div>
+                    <p class="app-eyebrow">Verificación de predicción</p>
+                    <h3 id="editModalTitle" class="text-xl font-bold text-white">Actualizar estado</h3>
+                </div>
+                <button id="closeModal" type="button" class="app-dialog-close" aria-label="Cerrar">×</button>
+            </div>
+            <p id="modalName" class="mt-4 font-mono text-secondary"></p>
+            <div class="mt-5">
+                <label class="flex min-h-11 items-center gap-3 text-sm font-semibold text-gray-200">
+                    <input type="checkbox" id="isDeadInput" class="h-5 w-5 accent-primary">
+                    <span>¿Falleció?</span>
                 </label>
             </div>
-
-            <div id="deathDetailsContainer" class="space-y-4 mb-6 opacity-50 pointer-events-none transition">
-                <div>
-                    <label class="block text-sm mb-1">Edad al fallecer</label>
-                    <input type="number" id="ageInput" class="w-full bg-dark border border-gray-700 rounded px-3 py-2">
-                </div>
-                
-                <div class="bg-dark p-3 rounded border border-orange-900/50">
-                    <label class="block text-sm mb-2 text-orange-400 font-medium">💀 Muerte Estrepitosa (Bonus)</label>
-                    <p class="text-xs text-gray-500 mb-2">Puntos extra por muerte impactante/dramática (máx. 20)</p>
-                    <input type="number" id="bonusInput" min="0" max="20" placeholder="0" 
-                        class="w-full bg-surface border border-gray-700 rounded px-3 py-2">
-                </div>
+            <div id="deathDetailsContainer" class="mt-4 rounded-lg border border-gray-700 bg-black/15 p-4">
+                <p id="deathDetailsMessage" class="text-sm leading-6 text-gray-300">La fecha de fallecimiento y la edad se verifican con Wikidata. Solo puntúan las muertes posteriores al cierre y hasta el 31 de diciembre de la temporada.</p>
             </div>
-
-            <div class="flex justify-end gap-3">
-                <button id="closeModal" class="text-gray-400 hover:text-white px-3 py-1">Cancelar</button>
-                <button id="saveScoreBtn"
-                    class="bg-primary text-dark font-bold px-4 py-2 rounded hover:bg-purple-700">Guardar</button>
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="cancelModal" type="button" class="app-button-secondary">Cancelar</button>
+                <button id="saveScoreBtn" type="button" class="rounded-lg bg-primary px-4 py-2 font-bold text-dark hover:bg-purple-700">Guardar</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
+    <script src="/app-ui.js"></script>
     <script src="/account-menu.js"></script>
     <script>
         const token = localStorage.getItem('token');
@@ -126,10 +173,18 @@
         const editModal = document.getElementById('editModal');
         const isDeadInput = document.getElementById('isDeadInput');
         const deathDetailsContainer = document.getElementById('deathDetailsContainer');
-        const deadlineInput = document.getElementById('deadlineInput');
         const deadlineStatus = document.getElementById('deadlineStatus');
-        const bonusInput = document.getElementById('bonusInput');
+        const sessionsContainer = document.getElementById('sessionsContainer');
+        const sessionFormMessage = document.getElementById('sessionFormMessage');
+        const sessionModeInputs = document.querySelectorAll('input[name="sessionMode"]');
+        const sessionYearInput = document.getElementById('sessionSeasonYear');
+        const customDeadlineInput = document.getElementById('customDeadlineDate');
+        const customDeadlineValidation = document.getElementById('customDeadlineValidation');
         let currentListItemId = null;
+
+        function selectedSessionMode() {
+            return document.querySelector('input[name="sessionMode"]:checked')?.value || 'mirror';
+        }
 
         async function fetchDeadline() {
             try {
@@ -137,26 +192,16 @@
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const data = await res.json();
-                
-                if (data.deadline) {
-                    // Convert ISO string to datetime-local format
-                    const deadlineDate = new Date(data.deadline);
-                    const localDateTime = new Date(deadlineDate.getTime() - deadlineDate.getTimezoneOffset() * 60000)
-                        .toISOString()
-                        .slice(0, 16);
-                    deadlineInput.value = localDateTime;
-                    
-                    // Update status
-                    const now = new Date();
-                    const deadline = new Date(data.deadline);
-                    if (now > deadline) {
-                        deadlineStatus.textContent = `⚠️ La fecha límite ya pasó (${deadline.toLocaleString('es-ES')})`;
-                        deadlineStatus.className = 'text-sm text-red-400 mt-2';
-                    } else {
-                        deadlineStatus.textContent = `✅ Fecha límite activa hasta ${deadline.toLocaleString('es-ES')}`;
-                        deadlineStatus.className = 'text-sm text-green-400 mt-2';
-                    }
-                }
+                if (!res.ok) throw new Error(data.message || 'No se pudo cargar el calendario.');
+                deadlineStatus.textContent = `Temporada ${data.seasonYear}: Mi Lista se edita del 1 al 20 de enero (ART). Cierre ${formatDeadline(data.deadlineDate)}; el período puntuable va del 21 de enero al 31 de diciembre.`;
+                sessionYearInput.replaceChildren();
+                [data.seasonYear, data.seasonYear + 1].forEach(year => {
+                    const option = document.createElement('option');
+                    option.value = year;
+                    option.textContent = year;
+                    sessionYearInput.appendChild(option);
+                });
+                updateSessionModeFields();
             } catch (err) {
                 console.error('Error fetching deadline:', err);
                 deadlineStatus.textContent = '❌ Error al cargar la fecha límite';
@@ -169,10 +214,201 @@
                 const res = await fetch('/api/admin/users', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
+                if (!res.ok) throw new Error('No se pudieron cargar los usuarios.');
                 const users = await res.json();
                 renderUsers(users);
             } catch (err) {
                 console.error(err);
+                usersContainer.innerHTML = '<p class="app-empty-state md:col-span-2 lg:col-span-3">No se pudieron cargar los usuarios. Actualizá la página para volver a intentar.</p>';
+            }
+        }
+
+        function formatDeadline(dateString) {
+            const [year, month, day] = String(dateString).slice(0, 10).split('-');
+            return `${day}/${month}/${year} · 23:59:59 ART`;
+        }
+
+        function updateSessionModeFields() {
+            const mirror = selectedSessionMode() === 'mirror';
+            sessionModeInputs.forEach(input => input.setAttribute('aria-checked', String(input.checked)));
+            document.getElementById('mirrorDeadlineInfo').classList.toggle('hidden', !mirror);
+            document.getElementById('customDeadlineFields').classList.toggle('hidden', mirror);
+            customDeadlineInput.required = !mirror;
+            const year = sessionYearInput.value;
+            customDeadlineInput.min = `${year}-01-01`;
+            customDeadlineInput.max = `${year}-12-31`;
+            if (!customDeadlineInput.value || !customDeadlineInput.value.startsWith(`${year}-`)) {
+                customDeadlineInput.value = `${year}-12-31`;
+            }
+            validateCustomDeadline();
+        }
+
+        function todayInArgentina() {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(new Date());
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+            return `${values.year}-${values.month}-${values.day}`;
+        }
+
+        function validateCustomDeadline() {
+            const deadline = customDeadlineInput.value;
+            const year = sessionYearInput.value;
+            const today = todayInArgentina();
+            const valid = Boolean(deadline) &&
+                deadline.startsWith(`${year}-`) &&
+                deadline <= `${year}-12-31` &&
+                deadline >= today;
+            customDeadlineValidation.textContent = !deadline
+                ? 'Elegí una fecha de cierre.'
+                : deadline < today
+                    ? 'La fecha debe ser hoy o un día futuro en hora ART.'
+                    : !deadline.startsWith(`${year}-`) || deadline > `${year}-12-31`
+                        ? `La fecha debe estar dentro de ${year} y no superar el 31/12.`
+                        : 'Cierra a las 23:59:59 ART del día elegido.';
+            customDeadlineValidation.className = `mt-1 block text-xs ${valid ? 'text-secondary' : 'text-red-300'}`;
+            customDeadlineInput.setAttribute('aria-invalid', String(!valid));
+            return valid;
+        }
+
+        async function copyInviteCode(code, button) {
+            try {
+                await navigator.clipboard.writeText(code);
+                window.appToast('Código de invitación copiado.', 'success');
+                button.textContent = 'Copiado';
+                window.setTimeout(() => { button.textContent = 'Copiar código'; }, 2000);
+            } catch (error) {
+                console.error('Error copiando el código de invitación:', error);
+                window.appToast('No se pudo copiar el código. Seleccionalo y copialo manualmente.', 'error');
+            }
+        }
+
+        function renderAdminSessions(sessions) {
+            sessionsContainer.replaceChildren();
+            if (!sessions.length) {
+                const empty = document.createElement('p');
+                empty.className = 'app-empty-state lg:col-span-2';
+                empty.textContent = 'Todavía no hay partidas.';
+                sessionsContainer.appendChild(empty);
+                return;
+            }
+
+            sessions.forEach(session => {
+                const card = document.createElement('article');
+                card.className = 'session-card';
+                const title = document.createElement('h3');
+                title.className = 'text-lg font-bold text-white';
+                title.textContent = session.name;
+                const badges = document.createElement('div');
+                badges.className = 'mt-3 flex flex-wrap gap-2';
+                const visibility = document.createElement('span');
+                visibility.className = 'app-chip app-chip--success';
+                visibility.textContent = session.visibility === 'private' ? 'Privada' : 'Pública';
+                const mode = document.createElement('span');
+                mode.className = 'app-chip app-chip--primary';
+                mode.textContent = session.listMode === 'mirror' ? 'Lista general' : 'Lista propia';
+                const closeState = document.createElement('span');
+                closeState.className = `app-chip ${session.isClosed ? 'app-chip--warning' : 'app-chip--success'}`;
+                closeState.textContent = session.isClosed
+                    ? 'Cerrada · en juego'
+                    : `Abierta · cierra ${String(session.deadlineDate).slice(8, 10)}/${String(session.deadlineDate).slice(5, 7)}`;
+                badges.append(visibility, mode, closeState);
+                const details = document.createElement('p');
+                details.className = 'mt-3 text-sm text-gray-300';
+                details.textContent = `Temporada ${session.seasonYear} · Cierre ${formatDeadline(session.deadlineDate)} · ${session.members.length} participante${session.members.length === 1 ? '' : 's'}`;
+                card.append(title, badges, details);
+                if (session.inviteCode) {
+                    const invite = document.createElement('div');
+                    invite.className = 'mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-gray-700 bg-black/15 p-3';
+                    const code = document.createElement('code');
+                    code.className = 'min-w-0 flex-1 break-all font-mono text-sm text-secondary';
+                    code.textContent = session.inviteCode;
+                    const copyButton = document.createElement('button');
+                    copyButton.type = 'button';
+                    copyButton.className = 'app-button-secondary';
+                    copyButton.textContent = 'Copiar código';
+                    copyButton.setAttribute('aria-label', `Copiar código de invitación de ${session.name}`);
+                    copyButton.addEventListener('click', () => copyInviteCode(session.inviteCode, copyButton));
+                    invite.append(code, copyButton);
+                    card.appendChild(invite);
+                }
+
+                const memberList = document.createElement('ul');
+                memberList.className = 'mt-4 space-y-2';
+                if (!session.members.length) {
+                    const empty = document.createElement('li');
+                    empty.className = 'text-sm text-gray-400';
+                    empty.textContent = 'Sin participantes todavía.';
+                    memberList.appendChild(empty);
+                }
+                session.members.forEach(member => {
+                    const item = document.createElement('li');
+                    item.className = 'flex items-center justify-between gap-3 rounded-lg border border-gray-700/70 bg-black/10 px-3 py-2 text-sm';
+                    const memberName = document.createElement('span');
+                    memberName.className = 'text-gray-300';
+                    memberName.textContent = member.username;
+                    item.appendChild(memberName);
+                    if (member.status === 'retired') {
+                        const retired = document.createElement('span');
+                        retired.className = 'app-chip app-chip--warning';
+                        retired.textContent = 'Retirado';
+                        item.appendChild(retired);
+                    }
+                    if (!session.isClosed) {
+                        const removeButton = document.createElement('button');
+                        removeButton.type = 'button';
+                        removeButton.className = 'text-sm font-semibold text-red-300 underline-offset-4 hover:text-red-100 hover:underline';
+                        removeButton.textContent = 'Expulsar';
+                        removeButton.addEventListener('click', async () => {
+                            removeButton.disabled = true;
+                            try {
+                                const confirmed = await window.confirmAction({
+                                    title: 'Expulsar participante',
+                                    message: `Se eliminarán las predicciones de ${member.username} de esta partida. Esta acción solo está disponible antes del cierre. ¿Querés continuar?`,
+                                    confirmLabel: 'Expulsar',
+                                    danger: true
+                                });
+                                if (!confirmed) {
+                                    removeButton.disabled = false;
+                                    return;
+                                }
+                                const response = await fetch(
+                                    `/api/admin/sessions/${encodeURIComponent(session.id)}/members/${encodeURIComponent(member.userId)}`,
+                                    { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } }
+                                );
+                                const result = await response.json();
+                                if (!response.ok) throw new Error(result.message || 'No se pudo expulsar.');
+                                window.appToast('Participante expulsado.', 'success');
+                                await fetchAdminSessions();
+                            } catch (error) {
+                                window.appToast(error.message, 'error');
+                                removeButton.disabled = false;
+                            }
+                        });
+                        item.appendChild(removeButton);
+                    }
+                    memberList.appendChild(item);
+                });
+                card.appendChild(memberList);
+                sessionsContainer.appendChild(card);
+            });
+        }
+
+        async function fetchAdminSessions() {
+            try {
+                const response = await fetch('/api/admin/sessions', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'No se pudieron cargar las partidas.');
+                renderAdminSessions(data);
+            } catch (error) {
+                console.error('Error fetching admin sessions:', error);
+                sessionsContainer.textContent = error.message;
+                window.appToast(error.message, 'error');
             }
         }
 
@@ -186,28 +422,35 @@
             
             users.forEach(user => {
                 const card = document.createElement('div');
-                card.className = 'bg-surface p-4 rounded border border-gray-800 hover:border-gray-600 transition';
+                card.className = 'app-panel p-4 transition hover:border-gray-600';
 
                 const listElement = document.createElement('ul');
                 listElement.className = 'mt-3 space-y-2 text-sm';
                 if (user.list && user.list.length > 0) {
                     user.list.forEach(item => {
                         const listItem = document.createElement('li');
+                        const editButton = document.createElement('button');
+                        editButton.type = 'button';
+                        editButton.className = 'flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-gray-700 bg-dark p-2 text-left hover:border-gray-500';
                         const statusColor = item.is_dead ? 'text-red-400' : 'text-gray-400';
-                        listItem.className = 'flex justify-between items-center bg-dark p-2 rounded cursor-pointer hover:bg-gray-800';
-                        listItem.addEventListener('click', () => window.openModal(item));
+                        editButton.addEventListener('click', () => window.openModal(item));
 
                         const name = document.createElement('span');
                         name.className = statusColor;
                         name.textContent = item.name;
-                        if (item.bonus_points > 0) {
-                            const bonusIndicator = document.createElement('span');
-                            bonusIndicator.className = 'text-orange-400 text-xs ml-1';
-                            bonusIndicator.title = 'Muerte estrepitosa';
-                            bonusIndicator.textContent = '💀';
-                            name.appendChild(bonusIndicator);
+                        if (item.session_name) {
+                            const sessionLabel = document.createElement('span');
+                            sessionLabel.className = 'ml-2 text-xs text-secondary';
+                            sessionLabel.textContent = `· ${item.session_name}`;
+                            name.appendChild(sessionLabel);
                         }
-                        listItem.appendChild(name);
+                        if (item.is_captain) {
+                            const captainIndicator = document.createElement('span');
+                            captainIndicator.className = 'text-secondary text-xs ml-2';
+                            captainIndicator.textContent = 'Capitán x2';
+                            name.appendChild(captainIndicator);
+                        }
+                        editButton.appendChild(name);
 
                         const details = document.createElement('div');
                         if (item.is_dead) {
@@ -222,7 +465,8 @@
                             points.textContent = `+${item.calculated_points}`;
                             details.appendChild(points);
                         }
-                        listItem.appendChild(details);
+                        editButton.appendChild(details);
+                        listItem.appendChild(editButton);
                         listElement.appendChild(listItem);
                     });
                 } else {
@@ -232,13 +476,16 @@
                     listElement.appendChild(emptyList);
                 }
 
-                card.innerHTML = `
-                    <div class="flex justify-between items-start mb-2">
-                        <h3 class="text-lg font-bold text-white"></h3>
-                        <div class="bg-primary text-dark text-xs font-bold px-2 py-1 rounded">Puntuación: ${user.total_score || 0}</div>
-                    </div>
-                `;
-                card.querySelector('h3').textContent = user.username;
+                const header = document.createElement('div');
+                header.className = 'flex items-start justify-between gap-3';
+                const username = document.createElement('h3');
+                username.className = 'break-words text-lg font-bold text-white';
+                username.textContent = user.username;
+                const totalScore = document.createElement('span');
+                totalScore.className = 'app-chip app-chip--primary shrink-0';
+                totalScore.textContent = `Puntaje ${Number(user.total_score) || 0}`;
+                header.append(username, totalScore);
+                card.appendChild(header);
                 card.appendChild(listElement);
                 usersContainer.appendChild(card);
             });
@@ -249,37 +496,34 @@
 
             document.getElementById('modalName').textContent = item.name;
             isDeadInput.checked = item.is_dead;
-            document.getElementById('ageInput').value = item.age || '';
-            bonusInput.value = item.bonus_points || '';
+            document.getElementById('deathDetailsMessage').textContent = item.is_dead
+                ? `Wikidata confirma el fallecimiento el ${item.death_date || '—'}; edad verificada: ${item.age_exact || item.age || '—'} años.`
+                : 'La fecha de fallecimiento y la edad se verifican con Wikidata. Solo puntúan las muertes posteriores al cierre y hasta el 31 de diciembre de la temporada.';
 
             toggleDeathDetails();
-            editModal.classList.remove('hidden');
+            editModal.showModal();
         };
 
         isDeadInput.addEventListener('change', toggleDeathDetails);
 
         function toggleDeathDetails() {
-            if (isDeadInput.checked) {
-                deathDetailsContainer.classList.remove('opacity-50', 'pointer-events-none');
-            } else {
-                deathDetailsContainer.classList.add('opacity-50', 'pointer-events-none');
-            }
+            deathDetailsContainer.dataset.active = String(isDeadInput.checked);
         }
 
-        document.getElementById('closeModal').addEventListener('click', () => {
-            editModal.classList.add('hidden');
+        function closeEditModal() {
+            if (editModal.open) editModal.close();
+        }
+
+        document.getElementById('closeModal').addEventListener('click', closeEditModal);
+        document.getElementById('cancelModal').addEventListener('click', closeEditModal);
+        editModal.addEventListener('click', event => {
+            if (event.target === editModal) closeEditModal();
         });
 
-        document.getElementById('saveScoreBtn').addEventListener('click', async () => {
+        document.getElementById('saveScoreBtn').addEventListener('click', async event => {
             const isDead = isDeadInput.checked;
-            const age = isDead ? parseInt(document.getElementById('ageInput').value) : null;
-            const bonusPoints = isDead ? parseInt(bonusInput.value) || 0 : 0;
-
-            // Validar bonus máximo
-            if (bonusPoints > 20) {
-                alert('Los puntos extra no pueden ser mayores a 20');
-                return;
-            }
+            const button = event.currentTarget;
+            button.disabled = true;
 
             try {
                 const res = await fetch('/api/admin/score', {
@@ -288,58 +532,75 @@
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${token}`
                     },
-                    body: JSON.stringify({ listId: currentListItemId, isDead, age, bonusPoints })
+                    body: JSON.stringify({ listId: currentListItemId, isDead })
                 });
 
                 if (res.ok) {
-                    editModal.classList.add('hidden');
-                    fetchUsers(); // Refresh data
+                    closeEditModal();
+                    window.appToast('Estado y puntajes actualizados con Wikidata.', 'success');
+                    await fetchUsers();
                 } else {
-                    alert('Error al actualizar la puntuación');
+                    const data = await res.json();
+                    window.appToast(data.message || 'Error al actualizar la puntuación.', 'error');
                 }
             } catch (err) {
-                console.error(err);
+                console.error('Error actualizando el puntaje:', err);
+                window.appToast('No se pudo actualizar el puntaje. Revisá tu conexión e intentá de nuevo.', 'error');
+            } finally {
+                button.disabled = false;
             }
         });
 
-        document.getElementById('saveDeadlineBtn').addEventListener('click', async () => {
-            const deadlineValue = deadlineInput.value;
-            
-            if (!deadlineValue) {
-                alert('Por favor, selecciona una fecha límite');
+        sessionModeInputs.forEach(input => input.addEventListener('change', updateSessionModeFields));
+        sessionYearInput.addEventListener('change', updateSessionModeFields);
+        customDeadlineInput.addEventListener('input', validateCustomDeadline);
+        document.getElementById('createSessionForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = document.getElementById('createSessionBtn');
+            const listMode = selectedSessionMode();
+            if (listMode === 'custom' && !validateCustomDeadline()) {
+                customDeadlineInput.focus();
                 return;
             }
-
-            // Convert datetime-local to ISO string
-            const deadline = new Date(deadlineValue);
-            const isoString = deadline.toISOString();
-
+            const payload = {
+                name: document.getElementById('sessionName').value,
+                visibility: document.getElementById('sessionVisibility').value,
+                listMode,
+                seasonYear: Number(sessionYearInput.value)
+            };
+            if (payload.listMode === 'custom') payload.deadlineDate = customDeadlineInput.value;
+            button.disabled = true;
+            sessionFormMessage.textContent = 'Creando partida...';
             try {
-                const res = await fetch('/api/admin/deadline', {
+                const res = await fetch('/api/admin/sessions', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${token}`
                     },
-                    body: JSON.stringify({ deadline: isoString })
+                    body: JSON.stringify(payload)
                 });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    deadlineStatus.textContent = `✅ Fecha límite actualizada: ${new Date(data.deadline).toLocaleString('es-ES')}`;
-                    deadlineStatus.className = 'text-sm text-green-400 mt-2';
-                } else {
-                    const error = await res.json();
-                    alert('Error al actualizar la fecha límite: ' + (error.message || 'Error desconocido'));
-                }
-            } catch (err) {
-                console.error(err);
-                alert('Error al actualizar la fecha límite');
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'No se pudo crear la partida.');
+                sessionFormMessage.textContent = data.inviteCode
+                    ? `Partida creada. Código de invitación: ${data.inviteCode}`
+                    : 'Partida creada.';
+                sessionFormMessage.className = 'text-sm text-secondary';
+                window.appToast('Partida creada correctamente.', 'success');
+                document.getElementById('sessionName').value = '';
+                await fetchAdminSessions();
+            } catch (error) {
+                sessionFormMessage.textContent = error.message;
+                sessionFormMessage.className = 'text-sm text-red-300';
+                window.appToast(error.message, 'error');
+            } finally {
+                button.disabled = false;
             }
         });
 
         fetchDeadline();
         fetchUsers();
+        fetchAdminSessions();
     </script>
 </body>
 

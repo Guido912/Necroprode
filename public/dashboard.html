@@ -51,12 +51,15 @@
         <div class="container mx-auto flex justify-between items-center">
             <div class="flex items-center gap-6">
                 <h1 class="text-2xl font-bold text-primary tracking-widest">NECROPRODE</h1>
-                <div id="navLinks" class="flex items-center gap-4">
-                    <span class="text-white font-medium">Mi Lista</span>
-                    <a id="leaderboardLink" href="/leaderboard.html" class="hidden text-gray-400 hover:text-secondary transition">Leaderboard</a>
+                <div id="navLinks" class="app-nav-links" data-primary-nav>
+                    <span aria-current="page">Mi Lista</span>
+                    <a href="/sessions.html" class="text-gray-400 hover:text-white transition">Partidas</a>
+                    <a id="leaderboardLink" href="/leaderboard.html" class="text-gray-400 hover:text-secondary transition">Leaderboard general</a>
+                    <button type="button" data-open-rules>Reglas de juego</button>
                 </div>
             </div>
-            <div class="app-nav-account flex items-center gap-4">
+            <div class="app-nav-account">
+                <span class="app-season-status" data-season-status aria-live="off">Cargando temporada...</span>
                 <div id="scoreDisplay" class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded hidden">
                     Puntos: <span id="scoreValue">0</span>
                 </div>
@@ -78,101 +81,84 @@
         </div>
     </nav>
 
-    <div class="container mx-auto px-4 max-w-6xl">
+    <main class="container mx-auto px-4 max-w-6xl">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Columna Izquierda: Lista de Nombres -->
             <div class="lg:col-span-2">
-                <div id="listCard" class="bg-surface p-6 rounded-lg shadow-xl border border-gray-800">
-                    <h2 class="text-xl font-semibold mb-2 text-white">Tu Lista de Predicciones</h2>
-                    <p id="listDescription" class="text-gray-400 mb-6 text-sm">Busca y elige una persona de las sugerencias de Wikidata. Puedes editar esta lista hasta la fecha límite.</p>
+                <section id="listCard" class="app-panel app-panel--raised p-5 sm:p-7">
+                    <div class="app-page-header">
+                        <div>
+                            <p class="app-eyebrow">Tus predicciones</p>
+                            <h2 id="listTitle" class="text-2xl font-semibold text-white">Tu Lista de Predicciones</h2>
+                        </div>
+                        <span id="listState" class="app-chip app-chip--primary" role="status">Borrador</span>
+                    </div>
+                    <p id="listDescription" class="text-gray-400 mb-5 text-sm">Busca y elegí diez personas de las sugerencias de Wikidata. Marcá una como Capitán (x2).</p>
 
-                    <div id="alert" class="hidden mb-4 p-3 rounded text-sm"></div>
+                    <div class="mb-5 space-y-2">
+                        <div class="flex items-center justify-between gap-3 text-sm">
+                            <span id="pickCount" class="font-semibold text-white">0 / 10 elegidos</span>
+                            <span class="text-gray-400">Elegí un Capitán para duplicar sus puntos</span>
+                        </div>
+                        <div id="pickProgress" class="app-progress" role="progressbar" aria-label="Personas elegidas" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+                            <span></span>
+                        </div>
+                        <p id="captainReminder" class="hidden text-sm text-secondary" role="status" aria-live="polite">Completaste los 10 lugares. Marcá una persona como Capitán x2 antes de guardar.</p>
+                    </div>
 
-                    <form id="listForm" class="space-y-3">
+                    <div id="alert" class="hidden mb-4 rounded-lg p-3 text-sm" role="alert" aria-live="assertive"></div>
+
+                    <form id="listForm" class="space-y-3" aria-label="Editor de lista">
                         <!-- Inputs will be generated here -->
                     </form>
 
                     <div id="saveSection" class="mt-6 flex justify-end">
-                        <button id="saveBtn"
-                            class="bg-primary hover:bg-purple-700 text-dark font-bold py-2 px-6 rounded transition shadow-lg hover:shadow-purple-500/50">
-                            GUARDAR LISTA
+                        <button id="saveBtn" type="button"
+                            class="bg-primary hover:bg-purple-700 text-dark font-bold py-3 px-6 rounded-lg transition shadow-lg hover:shadow-purple-500/50">
+                            Guardar lista
                         </button>
                     </div>
-                </div>
+                </section>
             </div>
 
             <!-- Columna Derecha: Reglas y Fecha Límite -->
             <div class="lg:col-span-1 space-y-6">
                 <!-- Fecha Límite Card -->
-                <div class="bg-surface p-4 rounded-lg border border-gray-800">
+                <section class="app-panel p-5">
                     <div class="flex items-center justify-between mb-3">
-                        <h3 class="text-lg font-semibold text-white">Fecha Límite</h3>
-                        <div id="deadlineStatusIcon" class="text-2xl">⏳</div>
+                        <h3 class="text-lg font-semibold text-white">Cierre de la lista</h3>
+                        <span id="deadlineStatusIcon" class="text-xl" aria-hidden="true">◷</span>
                     </div>
-                    <p id="deadlineDisplay" class="text-lg font-bold text-white">Cargando...</p>
-                    <p class="text-xs text-gray-400 mt-2">Después de esta fecha no podrás modificar tu lista</p>
-                </div>
+                    <p id="deadlineDisplay" class="text-lg font-bold text-white" role="status" aria-live="polite">Cargando...</p>
+                    <p class="text-sm text-gray-400 mt-2">Todas las fechas se interpretan en hora de Argentina (ART, UTC−3).</p>
+                    <p id="deadlineDescription" class="text-sm text-gray-300 mt-3">Después del cierre, la lista y el Capitán quedan bloqueados.</p>
+                </section>
 
                 <!-- Reglas de Juego Card -->
-                <div class="bg-surface p-4 rounded-lg border border-gray-800">
-                    <h3 class="text-lg font-semibold mb-4 text-white">Reglas de Juego</h3>
-                    <p class="text-sm text-gray-400 mb-4">Gana puntos cuando una persona de tu lista fallece. Los puntos dependen de la edad al momento de la muerte:</p>
-                    
-                    <div class="space-y-3">
-                        <div class="flex justify-between items-center bg-dark p-3 rounded border border-gray-700">
-                            <div>
-                                <span class="text-white font-medium">Edad ≤ 20 años</span>
-                            </div>
-                            <div class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                                100 pts
-                            </div>
-                        </div>
-                        
-                        <div class="flex justify-between items-center bg-dark p-3 rounded border border-gray-700">
-                            <div>
-                                <span class="text-white font-medium">Edad ≤ 40 años</span>
-                            </div>
-                            <div class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                                70 pts
-                            </div>
-                        </div>
-                        
-                        <div class="flex justify-between items-center bg-dark p-3 rounded border border-gray-700">
-                            <div>
-                                <span class="text-white font-medium">Edad ≤ 60 años</span>
-                            </div>
-                            <div class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                                40 pts
-                            </div>
-                        </div>
-                        
-                        <div class="flex justify-between items-center bg-dark p-3 rounded border border-gray-700">
-                            <div>
-                                <span class="text-white font-medium">Edad ≤ 80 años</span>
-                            </div>
-                            <div class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                                20 pts
-                            </div>
-                        </div>
-                        
-                        <div class="flex justify-between items-center bg-dark p-3 rounded border border-gray-700">
-                            <div>
-                                <span class="text-white font-medium">Edad > 80 años</span>
-                            </div>
-                            <div class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                                10 pts
-                            </div>
-                        </div>
+                <section class="app-panel p-5">
+                    <p class="app-eyebrow">Cómo se juega</p>
+                    <h3 class="text-lg font-semibold text-white">Una lista, un Capitán</h3>
+                    <p class="mt-2 text-sm text-gray-300">Elegí 10 personas. Los fallecimientos dentro del período válido suman puntos según la edad; tu Capitán duplica su puntaje.</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <span class="app-chip app-chip--primary">Hasta 100 pts</span>
+                        <span class="app-chip app-chip--success">Capitán ×2</span>
                     </div>
-                </div>
+                    <button type="button" class="app-button-secondary mt-5 w-full" data-open-rules>Ver reglas y desempates</button>
+                </section>
             </div>
         </div>
-    </div>
+    </main>
 
+    <script src="/app-ui.js"></script>
     <script src="/account-menu.js"></script>
     <script>
         const token = localStorage.getItem('token');
         if (!token) window.location.href = '/login.html';
+        const requestedSessionId = new URLSearchParams(window.location.search).get('session');
+        const sessionId = requestedSessionId && /^\d+$/.test(requestedSessionId)
+            ? Number(requestedSessionId)
+            : null;
+        let activeSession = null;
 
         // Fetch user info including score
         async function fetchUserInfo() {
@@ -189,6 +175,7 @@
                 const displayName = user.displayName || user.username;
                 localStorage.setItem('displayName', displayName);
                 setAccountMenuName(displayName);
+                if (sessionId !== null) hideScoreDisplay();
                 
                 // Check if user is admin and redirect (server-side verification is more reliable)
                 if (user.role === 'admin') {
@@ -209,7 +196,10 @@
         // Fetch deadline date
         async function fetchDeadline() {
             try {
-                const res = await fetch('/api/list/deadline', {
+                const url = activeSession
+                    ? `/api/sessions/${encodeURIComponent(sessionId)}`
+                    : '/api/list/deadline';
+                const res = await fetch(url, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.status === 401) {
@@ -218,39 +208,29 @@
                     return;
                 }
                 const data = await res.json();
-                
+                if (!res.ok) throw new Error(data.message || 'No se pudo cargar el cierre.');
+
                 if (data.deadline) {
-                    const deadline = new Date(data.deadline);
-                    const now = new Date();
                     const deadlineDisplay = document.getElementById('deadlineDisplay');
                     const deadlineStatusIcon = document.getElementById('deadlineStatusIcon');
-                    
-                    // Format deadline date
-                    const formattedDate = deadline.toLocaleString('es-ES', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    });
-                    
-                    deadlineDisplay.textContent = formattedDate;
-                    
-                    // Update status icon and color
-                    if (now > deadline) {
+                    const [year, month, day] = data.deadlineDate.split('-');
+                    deadlineDisplay.textContent = `${day}/${month}/${year} · 23:59:59 ART`;
+
+                    if (!data.canEdit) {
                         deadlineDisplay.classList.add('text-red-400');
-                        deadlineStatusIcon.textContent = '❌';
-                        deadlineStatusIcon.title = 'La fecha límite ya pasó';
-                        
-                        // Mostrar link al leaderboard, puntos y deshabilitar edición
-                        showLeaderboardLink();
+                        deadlineStatusIcon.textContent = '🔒';
+                        deadlineStatusIcon.title = 'La ventana de edición está cerrada';
+                        document.getElementById('deadlineDescription').textContent = activeSession?.isRetired
+                            ? 'Te retiraste de esta partida; tus predicciones quedaron congeladas.'
+                            : 'La lista y el Capitán quedaron congelados al cierre. Solo puntúan fallecimientos posteriores al cierre y hasta el 31 de diciembre.';
                         disableEditing();
-                        showScoreDisplay();
+                        if (!activeSession || data.isClosed) showLeaderboardLink();
+                        if (sessionId === null && !activeSession) showScoreDisplay();
                     } else {
                         deadlineDisplay.classList.add('text-green-400');
-                        deadlineStatusIcon.textContent = '✅';
-                        deadlineStatusIcon.title = 'Fecha límite activa';
-                        // Ocultar puntos y link al leaderboard antes del deadline
+                        deadlineStatusIcon.textContent = '●';
+                        deadlineStatusIcon.title = 'Ventana de edición activa';
+                        document.getElementById('deadlineDescription').textContent = 'Podés editar tu lista hasta el cierre indicado. La lista y el Capitán se congelan juntos.';
                         hideScoreDisplay();
                     }
                 }
@@ -262,13 +242,19 @@
 
         // Deshabilitar edición cuando pase el deadline
         function disableEditing() {
-            const inputs = form.querySelectorAll('input[name="name"]');
+            const inputs = form.querySelectorAll('input[name="name"], [data-captain-index]');
             inputs.forEach(input => {
                 input.disabled = true;
                 input.classList.add('opacity-60', 'cursor-not-allowed');
             });
             saveSection.classList.add('hidden');
-            listDescription.textContent = 'El tiempo para editar tu lista ha terminado. Aquí están tus predicciones:';
+            document.getElementById('listState').textContent = 'Bloqueada por cierre';
+            document.getElementById('listState').className = 'app-chip app-chip--warning';
+            listDescription.textContent = activeSession?.isRetired
+                ? 'Te retiraste de esta partida; tus predicciones quedaron congeladas.'
+                : sessionId === null
+                    ? 'El tiempo para editar tu lista ha terminado. Aquí están tus predicciones:'
+                    : 'El tiempo para editar las predicciones de esta partida ha terminado.';
         }
 
         // Mostrar/ocultar puntos según el deadline
@@ -285,11 +271,11 @@
         // Mostrar link al leaderboard cuando pase el deadline
         function showLeaderboardLink() {
             const leaderboardLink = document.getElementById('leaderboardLink');
+            leaderboardLink.href = sessionId === null
+                ? '/leaderboard.html'
+                : `/leaderboard.html?session=${encodeURIComponent(sessionId)}`;
             leaderboardLink.classList.remove('hidden');
         }
-
-        fetchUserInfo();
-        fetchDeadline();
 
         const form = document.getElementById('listForm');
         const alertBox = document.getElementById('alert');
@@ -340,39 +326,133 @@
             return matches.slice(0, 8);
         }
 
-        // Generate 10 inputs
+        const nameInputs = [];
+        const captainButtons = [];
+
+        function updateListProgress(isSaved = false) {
+            const count = nameInputs.filter(input => input.value.trim()).length;
+            const progress = document.getElementById('pickProgress');
+            const isCaptainSelected = captainButtons.some(button => button.getAttribute('aria-pressed') === 'true');
+            document.getElementById('pickCount').textContent = `${count} / 10 elegidos`;
+            progress.setAttribute('aria-valuenow', String(count));
+            progress.querySelector('span').style.width = `${count * 10}%`;
+            document.getElementById('captainReminder').classList.toggle('hidden', count !== 10 || isCaptainSelected);
+            if (!form.querySelector('input:disabled')) {
+                const state = document.getElementById('listState');
+                state.textContent = isSaved ? 'Guardada' : 'Borrador';
+                state.className = `app-chip ${isSaved ? 'app-chip--success' : 'app-chip--primary'}`;
+            }
+            updatePersonStatusVisibility();
+        }
+
+        function updatePersonStatusVisibility() {
+            nameInputs.forEach(input => {
+                const status = input.closest('.person-row').querySelector('[data-person-status]');
+                const matchesSavedPick = input.dataset.savedName &&
+                    normalizePersonName(input.value) === input.dataset.savedName;
+                status.classList.toggle('hidden', !matchesSavedPick);
+            });
+        }
+
+        function updateDuplicateWarnings() {
+            const identities = nameInputs.map(input => [
+                normalizePersonName(input.value) ? `name:${normalizePersonName(input.value)}` : null,
+                input.dataset.wikidataId ? `wikidata:${input.dataset.wikidataId}` : null
+            ].filter(Boolean));
+            const counts = new Map();
+            identities.flat().forEach(identity => counts.set(identity, (counts.get(identity) || 0) + 1));
+            nameInputs.forEach((input, index) => {
+                const duplicate = identities[index].some(identity => counts.get(identity) > 1);
+                const row = input.closest('.person-row');
+                const message = row.querySelector('[data-duplicate-message]');
+                row.classList.toggle('is-duplicate', Boolean(duplicate));
+                input.setAttribute('aria-invalid', duplicate ? 'true' : 'false');
+                message.classList.toggle('hidden', !duplicate);
+            });
+        }
+
+        function selectCaptain(index) {
+            form.querySelectorAll('.person-suggestions').forEach(suggestions => {
+                suggestions.classList.add('hidden');
+            });
+            captainButtons.forEach((button, buttonIndex) => {
+                const selected = buttonIndex === index;
+                button.setAttribute('aria-pressed', String(selected));
+                button.textContent = selected ? '✓ Capitán x2' : 'Elegir Capitán x2';
+                button.closest('.person-row').classList.toggle('is-captain', selected);
+            });
+            updateListProgress();
+        }
+
+        // Generate 10 accessible person rows.
         for (let i = 0; i < 10; i++) {
             const div = document.createElement('div');
-            div.className = 'flex items-center gap-4';
+            div.className = 'person-row';
             const input = document.createElement('input');
             input.type = 'text';
             input.name = 'name';
+            input.id = `personName${i + 1}`;
             input.className = 'input-dark block w-full min-w-0 px-4 py-2 rounded';
-            input.placeholder = 'Ingresa un nombre...';
+            input.placeholder = 'Buscá una persona...';
             input.setAttribute('autocomplete', 'off');
+            input.setAttribute('aria-autocomplete', 'list');
+            input.setAttribute('aria-describedby', `personDuplicate${i + 1}`);
+            nameInputs.push(input);
 
             const suggestions = document.createElement('div');
-            suggestions.className = 'absolute z-20 left-0 right-0 mt-1 hidden overflow-hidden rounded border border-gray-700 bg-surface shadow-xl';
+            suggestions.id = `personSuggestions${i + 1}`;
+            suggestions.className = 'person-suggestions absolute left-0 right-0 mt-1 hidden overflow-hidden rounded border border-gray-700 bg-surface';
+            suggestions.setAttribute('role', 'group');
+            suggestions.setAttribute('aria-label', `Resultados para la persona ${i + 1}`);
+            input.setAttribute('aria-controls', suggestions.id);
 
             const inputWrapper = document.createElement('div');
             inputWrapper.className = 'relative w-full min-w-0 flex-1';
-            inputWrapper.appendChild(input);
+            const inputLabel = document.createElement('label');
+            inputLabel.className = 'sr-only';
+            inputLabel.htmlFor = input.id;
+            inputLabel.textContent = `Persona ${i + 1} de 10`;
+            const duplicateMessage = document.createElement('span');
+            duplicateMessage.id = `personDuplicate${i + 1}`;
+            duplicateMessage.dataset.duplicateMessage = 'true';
+            duplicateMessage.className = 'hidden mt-1 text-xs text-red-300';
+            duplicateMessage.setAttribute('role', 'status');
+            duplicateMessage.textContent = 'Esta persona ya está en la lista.';
+            const personStatus = document.createElement('span');
+            personStatus.dataset.personStatus = 'true';
+            personStatus.className = 'hidden mt-1 block text-xs text-gray-300';
+            personStatus.setAttribute('role', 'status');
+            inputWrapper.append(inputLabel, input);
             inputWrapper.appendChild(suggestions);
+            inputWrapper.appendChild(personStatus);
+            inputWrapper.appendChild(duplicateMessage);
             
-            // Ocultar alert cuando el usuario empiece a escribir
             input.addEventListener('input', () => {
                 if (!alertBox.classList.contains('hidden')) {
                     alertBox.classList.add('hidden');
                 }
+                updateDuplicateWarnings();
+                updateListProgress();
             });
             
             div.innerHTML = `
-                <span class="text-gray-500 w-6 font-mono text-right">${i + 1}.</span>
+                <span class="text-gray-400 w-6 font-mono text-right" aria-hidden="true">${i + 1}.</span>
             `;
             div.appendChild(inputWrapper);
+            const captainButton = document.createElement('button');
+            captainButton.type = 'button';
+            captainButton.className = 'captain-toggle';
+            captainButton.dataset.captainIndex = String(i);
+            captainButton.setAttribute('aria-pressed', 'false');
+            captainButton.textContent = 'Elegir Capitán x2';
+            captainButton.setAttribute('aria-label', `Elegir a la persona ${i + 1} como Capitán, duplica sus puntos`);
+            captainButton.addEventListener('click', () => selectCaptain(i));
+            captainButtons.push(captainButton);
+            div.appendChild(captainButton);
             setupPersonAutocomplete(input, suggestions);
             form.appendChild(div);
         }
+        updateListProgress();
 
         function setupPersonAutocomplete(input, suggestions) {
             let autocompleteTimer;
@@ -381,8 +461,12 @@
 
             function showMessage(message, isError = false) {
                 suggestions.innerHTML = '';
+                suggestions.dataset.statusOnly = 'true';
                 const status = document.createElement('div');
                 status.className = `px-4 py-3 text-sm ${isError ? 'text-red-300' : 'text-gray-400'}`;
+                if (!isError && message.toLowerCase().includes('buscando')) status.classList.add('suggestion-loading');
+                status.setAttribute('role', 'status');
+                status.setAttribute('aria-live', 'polite');
                 status.textContent = message;
                 suggestions.appendChild(status);
                 suggestions.classList.remove('hidden');
@@ -390,6 +474,7 @@
 
             function renderPeople(people, statusMessage = '') {
                 suggestions.innerHTML = '';
+                delete suggestions.dataset.statusOnly;
                 if (statusMessage) {
                     const status = document.createElement('div');
                     status.className = 'border-b border-gray-800 px-3 py-2 text-xs text-gray-400';
@@ -398,6 +483,7 @@
                 }
 
                 if (people.length === 0) {
+                    suggestions.dataset.statusOnly = 'true';
                     const empty = document.createElement('div');
                     empty.className = 'px-4 py-3 text-sm text-gray-500';
                     empty.textContent = 'No encontramos personas vivas con ese nombre';
@@ -413,9 +499,18 @@
                             value.trim() &&
                             !/^Q\d+$/.test(value.trim())
                         ) || '';
+                    const personId = person.wikidataId || person.id || '';
+                    const normalizedDisplayName = normalizePersonName(displayName);
+                    const duplicate = nameInputs.some(otherInput =>
+                        otherInput !== input &&
+                        ((personId && otherInput.dataset.wikidataId === personId) ||
+                            (normalizedDisplayName && normalizedDisplayName === normalizePersonName(otherInput.value)))
+                    );
                     const option = document.createElement('button');
                     option.type = 'button';
-                    option.className = 'flex w-full items-center gap-3 border-b border-gray-800 px-3 py-2 text-left transition hover:bg-gray-800 last:border-b-0';
+                    option.className = `flex w-full items-center gap-3 border-b border-gray-800 px-3 py-2 text-left transition last:border-b-0 ${duplicate ? 'cursor-not-allowed opacity-60' : 'hover:bg-gray-800'}`;
+                    option.setAttribute('aria-label', `Elegir ${displayName || 'persona'}`);
+                    option.disabled = duplicate;
 
                     const avatar = document.createElement('span');
                     avatar.className = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-700 text-lg font-semibold text-gray-300';
@@ -431,6 +526,7 @@
                     const description = document.createElement('span');
                     description.className = 'mt-1 block truncate text-xs text-gray-400';
                     description.textContent = [
+                        duplicate ? 'Ya está en tu lista' : null,
                         person.description,
                         Number.isInteger(person.age) ? `${person.age} años` : null
                     ].filter(Boolean).join(' · ');
@@ -453,11 +549,13 @@
                         avatar.appendChild(image);
                     }
 
-                    option.addEventListener('pointerdown', event => {
-                        event.preventDefault();
+                    option.addEventListener('pointerdown', event => event.preventDefault());
+                    option.addEventListener('click', () => {
                         input.value = displayName;
-                        input.dataset.wikidataId = person.wikidataId || person.id || '';
+                        input.dataset.wikidataId = personId;
                         suggestions.classList.add('hidden');
+                        updateDuplicateWarnings();
+                        updateListProgress();
                     });
                     suggestions.appendChild(option);
                 });
@@ -527,14 +625,55 @@
             });
 
             input.addEventListener('blur', () => {
-                window.setTimeout(() => suggestions.classList.add('hidden'), 150);
+                window.setTimeout(() => {
+                    if (!suggestions.contains(document.activeElement)) suggestions.classList.add('hidden');
+                }, 0);
             });
+        }
+
+        async function loadActiveSession() {
+            if (requestedSessionId && sessionId === null) {
+                window.location.href = '/sessions.html';
+                return false;
+            }
+            if (sessionId === null) return true;
+
+            try {
+                const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.status === 401) {
+                    localStorage.clear();
+                    window.location.href = '/login.html';
+                    return false;
+                }
+                if (!res.ok) {
+                    window.location.href = '/sessions.html';
+                    return false;
+                }
+                const session = await res.json();
+                if (session.listMode === 'mirror') {
+                    window.location.href = '/dashboard.html';
+                    return false;
+                }
+                activeSession = session;
+                document.getElementById('listTitle').textContent = `Predicciones · ${session.name}`;
+                listDescription.textContent = `Lista propia · temporada ${session.seasonYear} · cierre ${session.deadlineDate} a las 23:59:59 ART. Elegí diez personas y un Capitán (x2).`;
+                return true;
+            } catch (err) {
+                console.error('Error cargando partida:', err);
+                showAlert('No se pudo cargar la partida.', 'error');
+                return false;
+            }
         }
 
         // Fetch existing list
         async function fetchList() {
             try {
-                const res = await fetch('/api/list', {
+                const listUrl = sessionId === null
+                    ? '/api/list'
+                    : `/api/list?sessionId=${encodeURIComponent(sessionId)}`;
+                const res = await fetch(listUrl, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (res.status === 401) {
@@ -543,6 +682,7 @@
                     return;
                 }
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'No se pudo cargar la lista.');
 
                 // Populate inputs
                 const inputs = form.querySelectorAll('input[name="name"]');
@@ -550,15 +690,38 @@
                     if (inputs[index]) {
                         inputs[index].value = item.name;
                         inputs[index].dataset.wikidataId = item.wikidata_id || '';
+                        inputs[index].dataset.savedName = normalizePersonName(item.name);
+                        const status = inputs[index].closest('.person-row').querySelector('[data-person-status]');
+                        if (item.is_dead && Number(item.calculated_points) > 0) {
+                            status.textContent = `Fallecida · +${item.calculated_points} pts${item.is_captain ? ' · Capitán x2 aplicado' : ''}`;
+                            status.className = 'mt-1 block text-xs text-primary';
+                        } else if (item.is_dead) {
+                            status.textContent = `Fallecida fuera del período puntuable${item.death_date ? ` · ${item.death_date}` : ''}`;
+                            status.className = 'mt-1 block text-xs text-yellow-200';
+                        } else {
+                            status.textContent = 'Activa · sin novedades';
+                            status.className = 'mt-1 block text-xs text-secondary';
+                        }
+                    }
+                    if (item.is_captain) {
+                        selectCaptain(index);
                     }
                 });
+                updateDuplicateWarnings();
+                updateListProgress(data.length > 0);
 
             } catch (err) {
                 console.error(err);
+                showAlert(err.message || 'No se pudo cargar la lista.', 'error');
             }
         }
 
-        fetchList();
+        fetchUserInfo();
+        loadActiveSession().then(async isReady => {
+            if (!isReady) return;
+            await fetchDeadline();
+            await fetchList();
+        });
 
         saveBtn.addEventListener('click', async () => {
             const inputs = form.querySelectorAll('input[name="name"]');
@@ -588,6 +751,15 @@
                 showAlert('La lista debe contener 10 personas distintas; no puedes repetir nombres.', 'error');
                 return;
             }
+            if (names.length !== 10) {
+                showAlert('Completá los 10 lugares antes de guardar la lista.', 'error');
+                return;
+            }
+            const captainButton = captainButtons.find(button => button.getAttribute('aria-pressed') === 'true');
+            if (!captainButton || !nameInputs[Number(captainButton.dataset.captainIndex)]?.value.trim()) {
+                showAlert('Elegí una persona de la lista como Capitán.', 'error');
+                return;
+            }
 
             try {
                 saveBtn.disabled = true;
@@ -599,13 +771,22 @@
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${token}`
                     },
-                    body: JSON.stringify({ names })
+                    body: JSON.stringify({
+                        names,
+                        captainIndex: Number(captainButton.dataset.captainIndex),
+                        ...(sessionId === null ? {} : { sessionId })
+                    })
                 });
 
                 const data = await res.json();
 
                 if (res.ok) {
+                    nameInputs.forEach(input => {
+                        input.dataset.savedName = normalizePersonName(input.value);
+                    });
+                    await fetchList();
                     showAlert('¡Lista guardada exitosamente!', 'success');
+                    updateListProgress(true);
                     // Refresh user info to update score if needed
                     fetchUserInfo();
                 } else {
@@ -613,10 +794,11 @@
                 }
 
             } catch (err) {
+                console.error('Error guardando la lista:', err);
                 showAlert('Ocurrió un error de red.', 'error');
             } finally {
                 saveBtn.disabled = false;
-                saveBtn.textContent = 'GUARDAR LISTA';
+                saveBtn.textContent = 'Guardar lista';
             }
         });
 
@@ -625,8 +807,10 @@
             alertBox.classList.remove('hidden', 'bg-red-900/50', 'text-red-200', 'bg-green-900/50', 'text-green-200');
             if (type === 'error') {
                 alertBox.classList.add('bg-red-900/50', 'text-red-200', 'border', 'border-red-800');
+                window.appToast(msg, 'error');
             } else {
                 alertBox.classList.add('bg-green-900/50', 'text-green-200', 'border', 'border-green-800');
+                window.appToast(msg, 'success');
             }
             
             // Ocultar automáticamente después de 5 segundos

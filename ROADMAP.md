@@ -95,23 +95,22 @@ Este documento describe el estado del producto, el alcance propuesto y el orden 
 
 ### 4. Permitir partidas públicas y privadas
 
-**Estado:** pendiente · lista para diseñar.
+**Estado:** en curso · primera versión implementada; falta cerrar permisos avanzados y deadlines por partida.
 
 **Dependencias:** arquitectura base y personas estandarizadas (completadas). Conviene implementar después de definir migraciones.
 
-**Alcance:**
+**Implementado:**
 
-- Crear sesiones/partidas con dueño, nombre, visibilidad y deadline propio.
-- Permitir invitaciones o enlaces de acceso para partidas privadas y descubrimiento/ingreso a partidas públicas.
-- Definir roles, permisos, salida de participantes y comportamiento al cerrar una partida.
-- Separar listas y leaderboard por partida sin cambiar el juego global existente.
-- Definir reglas para que el dueño administre la partida sin poder alterar predicciones ajenas.
+- Crear partidas públicas o privadas con dueño y código de invitación para las privadas.
+- Descubrir y unirse a partidas públicas, o unirse a partidas privadas con código.
+- Mantener listas y leaderboard independientes por partida, además de la lista y clasificación generales.
+- Restringir listas y leaderboard de cada partida a sus miembros; ocultar el código a quienes no son sus dueños.
 
-**Criterios de aceptación:**
+**Pendiente:**
 
-- Un usuario solo ve y modifica partidas y predicciones para las que tiene permiso.
-- Cada partida respeta su propio deadline y no modifica la lista global.
-- Los deadlines, invitaciones y permisos tienen pruebas de autorización.
+- Configurar un deadline propio para cada partida.
+- Definir salida de participantes, cierre de partidas y capacidades de administración del dueño.
+- Completar cobertura de autorización para deadlines y permisos avanzados.
 
 ### 5. Abrir un canal de ideas y recomendaciones
 

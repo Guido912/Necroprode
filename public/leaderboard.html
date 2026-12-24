@@ -22,30 +22,25 @@
             }
         }
     </script>
-    <style>
-        body {
-            background-color: #121212;
-            color: #e0e0e0;
-            font-family: 'Inter', sans-serif;
-        }
-    </style>
     <link rel="stylesheet" href="/styles.css">
 </head>
 
 <body class="app-page bg-dark min-h-screen">
-
     <nav class="app-nav bg-surface border-b border-gray-800 p-4 mb-8">
         <div class="container mx-auto flex justify-between items-center">
             <div class="flex items-center gap-6">
                 <h1 class="text-2xl font-bold text-primary tracking-widest">NECROPRODE</h1>
-                <div class="flex items-center gap-4">
-                    <a href="/dashboard.html" class="text-gray-400 hover:text-white transition">Mi Lista</a>
-                    <a href="/leaderboard.html" class="text-secondary font-medium">Leaderboard</a>
+                <div class="app-nav-links" data-primary-nav>
+                    <a href="/dashboard.html">Mi Lista</a>
+                    <a href="/sessions.html">Partidas</a>
+                    <a href="/leaderboard.html" aria-current="page">Leaderboard general</a>
+                    <button type="button" data-open-rules>Reglas de juego</button>
                 </div>
             </div>
-            <div class="app-nav-account flex items-center gap-4">
-                <div id="scoreDisplay" class="bg-primary text-dark text-sm font-bold px-3 py-1 rounded">
-                    Puntos: <span id="scoreValue">0</span>
+            <div class="app-nav-account">
+                <span class="app-season-status" data-season-status aria-live="off">Cargando temporada...</span>
+                <div id="scoreDisplay" class="bg-primary text-dark text-sm font-bold px-3 py-2 rounded-lg">
+                    Puntos globales: <span id="scoreValue">0</span>
                 </div>
                 <details class="app-account-menu" aria-label="Menú de cuenta">
                     <summary class="app-account-trigger">
@@ -65,187 +60,332 @@
         </div>
     </nav>
 
-    <div class="container mx-auto px-4 max-w-4xl">
-        <!-- Loading state -->
-        <div id="loadingState" class="text-center py-12">
-            <div class="text-4xl mb-4">⏳</div>
-            <p class="text-gray-400">Cargando leaderboard...</p>
-        </div>
-
-        <!-- Not available state -->
-        <div id="notAvailableState" class="hidden">
-            <div class="bg-surface p-8 rounded-lg border border-gray-800 text-center">
-                <div class="text-6xl mb-4">🔒</div>
-                <h2 class="text-2xl font-bold text-white mb-2">Leaderboard no disponible</h2>
-                <p class="text-gray-400 mb-6">El leaderboard estará disponible después de la fecha límite.</p>
-                <a href="/dashboard.html" class="inline-block bg-primary hover:bg-purple-700 text-dark font-bold py-2 px-6 rounded transition">
-                    Volver a Mi Lista
-                </a>
+    <main class="container mx-auto max-w-7xl px-4 pb-12">
+        <section id="loadingState" class="app-panel p-6 sm:p-8" role="status" aria-live="polite">
+            <p class="app-eyebrow">Clasificación</p>
+            <h2 class="text-2xl font-bold text-white">Cargando leaderboard...</h2>
+            <div class="mt-5 grid gap-3" aria-hidden="true">
+                <div class="h-12 animate-pulse rounded-lg bg-white/5"></div>
+                <div class="h-12 animate-pulse rounded-lg bg-white/5"></div>
+                <div class="h-12 animate-pulse rounded-lg bg-white/5"></div>
             </div>
-        </div>
+        </section>
 
-        <!-- Leaderboard content -->
-        <div id="leaderboardContent" class="hidden">
-            <div class="bg-surface p-6 rounded-lg shadow-xl border border-gray-800">
-                <div class="flex items-center justify-between mb-6">
-                    <h2 class="text-2xl font-bold text-white flex items-center gap-3">
-                        <span class="text-3xl">🏆</span> LEADERBOARD
-                    </h2>
+        <section id="notAvailableState" class="app-panel hidden p-8 text-center" role="status" aria-live="polite">
+            <div class="mb-4 text-4xl" aria-hidden="true">◈</div>
+            <h2 id="notAvailableTitle" class="text-2xl font-bold text-white">Leaderboard no disponible</h2>
+            <p id="notAvailableMessage" class="mx-auto mt-3 max-w-xl text-gray-300">Todavía no hay resultados disponibles para esta temporada.</p>
+            <a href="/dashboard.html" class="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 font-bold text-dark">Volver a Mi Lista</a>
+        </section>
+
+        <section id="spoilerLockedState" class="app-panel hidden p-8 text-center" role="status" aria-live="polite">
+            <div class="mb-4 text-4xl" aria-hidden="true">🔒</div>
+            <h2 class="text-2xl font-bold text-white">Leaderboard oculto hasta el cierre</h2>
+            <p id="spoilerLockedMessage" class="mx-auto mt-3 max-w-xl text-gray-300">Las listas de los demás participantes se revelan al cierre de la partida.</p>
+            <a href="/sessions.html" class="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 font-bold text-dark">Volver a Partidas</a>
+        </section>
+
+        <section id="leaderboardContent" class="app-panel hidden p-5 sm:p-7" aria-labelledby="leaderboardTitle">
+            <div class="app-page-header">
+                <div>
+                    <p class="app-eyebrow">Clasificación de temporada</p>
+                    <h2 id="leaderboardTitle" class="text-2xl font-bold text-white">Leaderboard general</h2>
+                    <p id="leaderboardDescription" class="mt-2 text-sm text-gray-300"></p>
                 </div>
-                
-                <div id="leaderboardTable" class="space-y-3">
-                    <!-- Leaderboard entries will be generated here -->
-                </div>
+                <a id="sessionListLink" class="hidden app-button-secondary" href="#">Mis predicciones</a>
             </div>
-        </div>
-    </div>
 
+            <p class="mb-4 rounded-lg border border-gray-700 bg-black/15 p-3 text-sm text-gray-300">
+                Desempates: más puntos, más aciertos, menor edad exacta promedio y, por último, confirmación válida más temprana (ART).
+            </p>
+            <div id="leaderboardEmpty" class="app-empty-state hidden">Todavía no hay participantes en esta clasificación.</div>
+            <div id="leaderboardTableWrap" class="app-table-wrap hidden" tabindex="0" aria-label="Tabla del leaderboard, desplazable horizontalmente">
+                <table class="app-table">
+                    <caption id="leaderboardCaption" class="sr-only">Posiciones del leaderboard</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Pos.</th>
+                            <th scope="col">Participante</th>
+                            <th scope="col">Puntos</th>
+                            <th scope="col" class="col-secondary">Aciertos</th>
+                            <th scope="col" class="col-secondary">Edad prom.</th>
+                            <th scope="col" class="col-secondary">Cierre ART</th>
+                            <th scope="col">Lista</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardRows"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="/app-ui.js"></script>
     <script src="/account-menu.js"></script>
     <script>
         const token = localStorage.getItem('token');
         if (!token) window.location.href = '/login.html';
+        const requestedSessionId = new URLSearchParams(window.location.search).get('session');
+        const sessionId = requestedSessionId && /^\d+$/.test(requestedSessionId)
+            ? Number(requestedSessionId)
+            : null;
+        let currentSession = null;
+        const loadingState = document.getElementById('loadingState');
+        const notAvailableState = document.getElementById('notAvailableState');
+        const lockedState = document.getElementById('spoilerLockedState');
+        const leaderboardContent = document.getElementById('leaderboardContent');
 
-        // Verificar que no sea admin
+        function formatDeadline(dateString) {
+            const [year, month, day] = String(dateString).slice(0, 10).split('-');
+            return `${day}/${month}/${year} · 23:59:59 ART`;
+        }
+
+        function showUnavailable(message) {
+            loadingState.classList.add('hidden');
+            document.getElementById('notAvailableMessage').textContent = message;
+            notAvailableState.classList.remove('hidden');
+        }
+
+        function showLocked() {
+            loadingState.classList.add('hidden');
+            document.getElementById('spoilerLockedMessage').textContent =
+                `Las listas de los demás participantes se revelan el ${formatDeadline(currentSession.deadlineDate)}.`;
+            lockedState.classList.remove('hidden');
+        }
+
+        async function apiRequest(url) {
+            const response = await fetch(url, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (response.status === 401) {
+                localStorage.clear();
+                window.location.href = '/login.html';
+                throw new Error('La sesión expiró. Iniciá sesión nuevamente.');
+            }
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'No se pudo cargar la información.');
+            return data;
+        }
+
         async function checkUser() {
-            try {
-                const res = await fetch('/api/auth/me', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (res.status === 401) {
-                    localStorage.clear();
-                    window.location.href = '/login.html';
-                    return;
-                }
-                const user = await res.json();
-                
-                if (user.role === 'admin') {
-                    window.location.href = '/admin.html';
-                    return false;
-                }
-
-                const displayName = user.displayName || user.username;
-                localStorage.setItem('displayName', displayName);
-                setAccountMenuName(displayName);
-
-                // Mostrar puntos
-                const scoreValue = document.getElementById('scoreValue');
-                if (user.total_score !== undefined) {
-                    scoreValue.textContent = user.total_score;
-                }
-                return true;
-            } catch (err) {
-                console.error('Error:', err);
+            const user = await apiRequest('/api/auth/me');
+            if (user.role === 'admin') {
+                window.location.href = '/admin.html';
                 return false;
             }
-        }
-
-        // Fetch Leaderboard
-        async function fetchLeaderboard() {
-            try {
-                const res = await fetch('/api/list/leaderboard', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                
-                document.getElementById('loadingState').classList.add('hidden');
-                
-                if (res.status === 403) {
-                    // Leaderboard no disponible aún
-                    document.getElementById('notAvailableState').classList.remove('hidden');
-                    return;
-                }
-                
-                if (res.status === 401) {
-                    localStorage.clear();
-                    window.location.href = '/login.html';
-                    return;
-                }
-                
-                const data = await res.json();
-                
-                if (data.available && data.leaderboard) {
-                    renderLeaderboard(data.leaderboard);
-                    document.getElementById('leaderboardContent').classList.remove('hidden');
-                } else {
-                    document.getElementById('notAvailableState').classList.remove('hidden');
-                }
-            } catch (err) {
-                console.error('Error fetching leaderboard:', err);
-                document.getElementById('loadingState').classList.add('hidden');
-                document.getElementById('notAvailableState').classList.remove('hidden');
+            const displayName = user.displayName || user.username;
+            localStorage.setItem('displayName', displayName);
+            setAccountMenuName(displayName);
+            if (user.total_score !== undefined && user.total_score !== null) {
+                document.getElementById('scoreValue').textContent = user.total_score;
             }
+            return true;
         }
 
-        // Renderizar el leaderboard
-        function renderLeaderboard(leaderboard) {
-            const leaderboardTable = document.getElementById('leaderboardTable');
-            leaderboardTable.innerHTML = '';
-            
-            if (leaderboard.length === 0) {
-                leaderboardTable.innerHTML = '<p class="text-gray-400 text-center py-4">No hay participantes aún.</p>';
+        function createPrediction(prediction) {
+            const item = document.createElement('li');
+            item.className = 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-700 bg-black/20 p-3';
+
+            const name = document.createElement('span');
+            name.className = 'min-w-0 flex-1 break-words font-medium text-white';
+            name.textContent = prediction.name;
+            item.appendChild(name);
+
+            const badges = document.createElement('span');
+            badges.className = 'flex flex-wrap items-center gap-2';
+            if (prediction.is_captain) {
+                const captain = document.createElement('span');
+                captain.className = 'app-chip app-chip--success';
+                captain.textContent = 'Capitán x2';
+                badges.appendChild(captain);
+            }
+
+            const points = Number(prediction.calculated_points) || 0;
+            const status = document.createElement('span');
+            if (prediction.is_dead && points > 0) {
+                status.className = 'app-chip app-chip--primary';
+                status.textContent = `+${points} pts${prediction.is_captain ? ' · x2 aplicado' : ''}`;
+            } else if (prediction.is_dead) {
+                status.className = 'app-chip app-chip--warning';
+                status.textContent = prediction.death_date
+                    ? `Fallecida fuera del período · ${prediction.death_date}`
+                    : 'Fallecida fuera del período puntuable';
+            } else {
+                status.className = 'app-chip';
+                status.textContent = 'Activa';
+            }
+            badges.appendChild(status);
+            item.appendChild(badges);
+            return item;
+        }
+
+        function addCell(row, text, className = '') {
+            const cell = document.createElement('td');
+            if (className) cell.className = className;
+            cell.textContent = text;
+            row.appendChild(cell);
+            return cell;
+        }
+
+        function renderLeaderboard(leaderboard, deadlineDate) {
+            const rows = document.getElementById('leaderboardRows');
+            const tableWrap = document.getElementById('leaderboardTableWrap');
+            const empty = document.getElementById('leaderboardEmpty');
+            rows.replaceChildren();
+            if (!leaderboard.length) {
+                empty.classList.remove('hidden');
+                tableWrap.classList.add('hidden');
                 return;
             }
 
+            empty.classList.add('hidden');
+            tableWrap.classList.remove('hidden');
+            document.getElementById('leaderboardCaption').textContent =
+                `Leaderboard · cierre ${formatDeadline(deadlineDate)}`;
+
             leaderboard.forEach((player, index) => {
                 const isCurrentUser = player.isCurrentUser === true;
-                const rankEmoji = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${player.rank}`;
-                const rankClass = index < 3 ? 'text-2xl' : 'text-lg text-gray-400 font-mono';
-                
-                const card = document.createElement('div');
-                card.className = `bg-dark p-4 rounded-lg border ${isCurrentUser ? 'border-primary ring-1 ring-primary' : 'border-gray-700'} transition hover:border-gray-600`;
-                
-                // Generar lista de predicciones
-                let predictionsHtml = '';
-                if (player.predictions && player.predictions.length > 0) {
-                    predictionsHtml = '<div class="mt-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">';
-                    player.predictions.forEach(pred => {
-                        const statusClass = pred.is_dead ? 'text-red-400' : 'text-gray-500';
-                        const hasBonus = pred.bonus_points > 0;
-                        const statusIcon = pred.is_dead ? (hasBonus ? '💀🔥' : '💀') : '•';
-                        const points = pred.calculated_points ? `<span class="text-primary text-xs font-bold">+${pred.calculated_points}</span>` : '';
-                        predictionsHtml += `
-                            <div class="flex items-center justify-between text-sm bg-surface px-2 py-1 rounded ${hasBonus ? 'ring-1 ring-orange-500/50' : ''}">
-                                <span class="${statusClass} truncate" title="${escapeHtml(`${pred.name}${hasBonus ? ' (Muerte estrepitosa!)' : ''}`)}">${statusIcon} ${escapeHtml(pred.name)}</span>
-                                ${points}
-                            </div>
-                        `;
-                    });
-                    predictionsHtml += '</div>';
-                } else {
-                    predictionsHtml = '<p class="text-gray-600 text-sm mt-2 italic">Sin predicciones</p>';
+                const rank = Number(player.rank) || index + 1;
+                const row = document.createElement('tr');
+                row.className = `leaderboard-row${isCurrentUser ? ' is-current' : ''}${rank <= 3 ? ' is-podium' : ''}`;
+
+                const rankCell = addCell(row, `#${rank}`);
+                rankCell.className = 'font-semibold';
+                const nameCell = addCell(row, '');
+                const name = document.createElement('span');
+                name.className = isCurrentUser ? 'font-bold text-primary' : 'font-semibold text-white';
+                name.textContent = player.username;
+                nameCell.appendChild(name);
+                if (isCurrentUser) {
+                    const you = document.createElement('span');
+                    you.className = 'ml-2 text-xs text-primary';
+                    you.textContent = '(vos)';
+                    nameCell.appendChild(you);
+                    if (currentSession?.isRetired) {
+                        const retired = document.createElement('span');
+                        retired.className = 'ml-2 app-chip app-chip--warning';
+                        retired.textContent = 'Retirado';
+                        nameCell.appendChild(retired);
+                    }
                 }
 
-                card.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <span class="${rankClass}">${rankEmoji}</span>
-                            <div>
-                                <span class="font-bold ${isCurrentUser ? 'text-primary' : 'text-white'}">${escapeHtml(player.username)}</span>
-                                ${isCurrentUser ? '<span class="text-xs text-primary ml-2">(Tú)</span>' : ''}
-                            </div>
-                        </div>
-                        <div class="bg-primary text-dark font-bold px-4 py-2 rounded text-lg">
-                            ${player.total_score} pts
-                        </div>
-                    </div>
-                    ${predictionsHtml}
-                `;
-                
-                leaderboardTable.appendChild(card);
+                const pointsCell = addCell(row, '');
+                const points = document.createElement('span');
+                points.className = 'inline-flex rounded-lg bg-primary px-3 py-1.5 font-extrabold text-dark';
+                points.textContent = `${Number(player.total_score) || 0} pts`;
+                pointsCell.appendChild(points);
+                addCell(row, String(Number(player.hitCount) || 0), 'col-secondary');
+                const averageAge = player.averageExactAge === null || player.averageExactAge === undefined
+                    ? '—'
+                    : `${Number(player.averageExactAge).toFixed(2)} años`;
+                addCell(row, averageAge, 'col-secondary');
+                addCell(row, formatDeadline(deadlineDate), 'col-secondary');
+
+                const listCell = document.createElement('td');
+                const details = document.createElement('details');
+                details.className = 'leaderboard-details';
+                const summary = document.createElement('summary');
+                const predictions = Array.isArray(player.predictions) ? player.predictions : [];
+                summary.textContent = predictions.length
+                    ? `Ver ${predictions.length} predicciones`
+                    : 'Ver lista';
+                details.appendChild(summary);
+                const detailsContent = document.createElement('div');
+                detailsContent.className = 'leaderboard-details-content';
+                const predictionList = document.createElement('ul');
+                predictionList.className = 'space-y-2';
+                if (predictions.length) {
+                    predictions.forEach(prediction => predictionList.appendChild(createPrediction(prediction)));
+                } else {
+                    const noPicks = document.createElement('li');
+                    noPicks.className = 'text-sm text-gray-300';
+                    noPicks.textContent = 'Sin predicciones cargadas.';
+                    predictionList.appendChild(noPicks);
+                }
+                detailsContent.appendChild(predictionList);
+                details.appendChild(detailsContent);
+                listCell.appendChild(details);
+                row.appendChild(listCell);
+                document.getElementById('leaderboardRows').appendChild(row);
             });
         }
 
-        function escapeHtml(value) {
-            return String(value).replace(/[&<>"']/g, character => ({
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#39;'
-            })[character]);
+        async function fetchLeaderboard() {
+            if (requestedSessionId && sessionId === null) {
+                window.location.href = '/sessions.html';
+                return;
+            }
+
+            try {
+                if (sessionId !== null) {
+                    currentSession = await apiRequest(`/api/sessions/${encodeURIComponent(sessionId)}`);
+                    if (!currentSession.isClosed) {
+                        showLocked();
+                        return;
+                    }
+                }
+                const endpoint = sessionId === null
+                    ? '/api/list/leaderboard'
+                    : `/api/sessions/${encodeURIComponent(sessionId)}/leaderboard`;
+                const response = await fetch(endpoint, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+
+                if (response.status === 403 && sessionId !== null) {
+                    showLocked();
+                    return;
+                }
+                if (response.status === 401) {
+                    localStorage.clear();
+                    window.location.href = '/login.html';
+                    return;
+                }
+                if (response.status === 404 && sessionId !== null) {
+                    window.location.href = '/sessions.html';
+                    return;
+                }
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'No se pudo cargar el leaderboard.');
+                if (!data.available || !Array.isArray(data.leaderboard)) {
+                    showUnavailable('Todavía no hay resultados disponibles para esta temporada.');
+                    return;
+                }
+
+                const seasonYear = data.seasonYear || currentSession?.seasonYear;
+                const deadlineDate = currentSession?.deadlineDate || `${seasonYear}-01-20`;
+                if (sessionId !== null) {
+                    document.getElementById('leaderboardTitle').textContent = `Partida · ${data.session.name}`;
+                    const listLink = document.getElementById('sessionListLink');
+                    listLink.href = currentSession.listMode === 'mirror'
+                        ? '/dashboard.html'
+                        : `/dashboard.html?session=${encodeURIComponent(sessionId)}`;
+                    listLink.textContent = currentSession.listMode === 'mirror'
+                        ? 'Ver Mi Lista'
+                        : 'Mis predicciones';
+                    listLink.classList.remove('hidden');
+                } else {
+                    document.getElementById('leaderboardTitle').textContent = `Leaderboard general · ${seasonYear}`;
+                }
+                document.getElementById('leaderboardDescription').textContent =
+                    `Cierre de las listas: ${formatDeadline(deadlineDate)}. Puntúan los fallecimientos posteriores al cierre y hasta el 31 de diciembre.`;
+                renderLeaderboard(data.leaderboard, deadlineDate);
+                loadingState.classList.add('hidden');
+                leaderboardContent.classList.remove('hidden');
+            } catch (error) {
+                console.error('Error cargando el leaderboard:', error);
+                loadingState.classList.add('hidden');
+                showUnavailable(error.message || 'No se pudo cargar el leaderboard. Probá de nuevo más tarde.');
+                window.appToast(error.message || 'No se pudo cargar el leaderboard.', 'error');
+            }
         }
 
         async function initializeLeaderboard() {
-            if (await checkUser()) await fetchLeaderboard();
+            try {
+                if (await checkUser()) await fetchLeaderboard();
+            } catch (error) {
+                console.error('Error verificando la sesión:', error);
+                showUnavailable(error.message || 'No se pudo verificar tu sesión.');
+            }
         }
 
         initializeLeaderboard();
@@ -253,4 +393,3 @@
 </body>
 
 </html>
-

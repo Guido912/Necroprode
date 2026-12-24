@@ -1,7 +1,21 @@
 const db = require('./db');
 const bcrypt = require('bcrypt');
+const {
+    databaseDateOnly,
+    databaseDateTime,
+    getCustomDeadline,
+    getGlobalSeason,
+    getSeasonYear
+} = require('../services/gameRules');
 
 const LEGACY_ADMIN_HASH = '$2b$10$xXAEOZaExVioqdcgmrUqdOpo6LAy2TNssh8UHykv.AqEG1M3IbCES';
+
+async function ensureColumn(table, column, definition) {
+    const [columns] = await db.query(`SHOW COLUMNS FROM ${table} LIKE '${column}'`);
+    if (!columns.length) {
+        await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+}
 
 async function ensureAdminAccount() {
     const [admins] = await db.query("SELECT id, password_hash FROM users WHERE role = 'admin'");
@@ -104,11 +118,41 @@ async function initializeDatabase(retries = 5, delay = 2000) {
                     id INT AUTO_INCREMENT PRIMARY KEY,
                     wikidata_id VARCHAR(32) NOT NULL UNIQUE,
                     canonical_name VARCHAR(255) NOT NULL,
+                    date_of_birth DATE NULL,
                     description VARCHAR(512) NULL,
                     status ENUM('alive', 'deceased', 'unknown') DEFAULT 'unknown',
                     date_of_death DATE NULL,
                     last_verified_at TIMESTAMP NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            `);
+
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS sessions (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    owner_id INT NOT NULL,
+                    name VARCHAR(80) NOT NULL,
+                    visibility ENUM('public', 'private') NOT NULL,
+                    list_mode ENUM('mirror', 'custom') NOT NULL,
+                    season_year SMALLINT NOT NULL,
+                    deadline_date DATE NOT NULL,
+                    deadline_at DATETIME(3) NOT NULL,
+                    invite_code CHAR(12) NULL UNIQUE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            `);
+
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS session_members (
+                    session_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    status ENUM('active', 'retired') NOT NULL DEFAULT 'active',
+                    left_at DATETIME(3) NULL,
+                    PRIMARY KEY (session_id, user_id),
+                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 )
             `);
 
@@ -123,9 +167,20 @@ async function initializeDatabase(retries = 5, delay = 2000) {
                     is_dead BOOLEAN DEFAULT FALSE,
                     calculated_points INT DEFAULT 0,
                     bonus_points INT DEFAULT 0,
+                    session_id INT NULL,
+                    season_year SMALLINT NOT NULL,
+                    deadline_date DATE NOT NULL,
+                    deadline_at DATETIME(3) NOT NULL,
+                    confirmed_at DATETIME(3) NOT NULL,
+                    is_captain BOOLEAN NOT NULL DEFAULT FALSE,
+                    death_date DATE NULL,
+                    age_exact DECIMAL(10, 8) NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-                    FOREIGN KEY (person_id) REFERENCES people(id)
+                    FOREIGN KEY (person_id) REFERENCES people(id),
+                    CONSTRAINT fk_lists_session FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+                    INDEX idx_lists_session_user (session_id, user_id),
+                    INDEX idx_lists_season_user (session_id, season_year, user_id)
                 )
             `);
 
@@ -154,10 +209,126 @@ async function initializeDatabase(retries = 5, delay = 2000) {
             } catch (e) {
                 // La columna ya existe
             }
+            await ensureColumn('people', 'date_of_birth', 'DATE NULL');
+            await ensureColumn('sessions', 'list_mode', "ENUM('mirror', 'custom') NOT NULL DEFAULT 'custom'");
+            await ensureColumn('sessions', 'season_year', 'SMALLINT NULL');
+            await ensureColumn('sessions', 'deadline_date', 'DATE NULL');
+            await ensureColumn('sessions', 'deadline_at', 'DATETIME(3) NULL');
+            await ensureColumn('session_members', 'status', "ENUM('active', 'retired') NOT NULL DEFAULT 'active'");
+            await ensureColumn('session_members', 'left_at', 'DATETIME(3) NULL');
+            await ensureColumn('lists', 'session_id', 'INT NULL');
+            await ensureColumn('lists', 'season_year', 'SMALLINT NULL');
+            await ensureColumn('lists', 'deadline_date', 'DATE NULL');
+            await ensureColumn('lists', 'deadline_at', 'DATETIME(3) NULL');
+            await ensureColumn('lists', 'confirmed_at', 'DATETIME(3) NULL');
+            await ensureColumn('lists', 'is_captain', 'BOOLEAN NOT NULL DEFAULT FALSE');
+            await ensureColumn('lists', 'death_date', 'DATE NULL');
+            await ensureColumn('lists', 'age_exact', 'DECIMAL(10, 8) NULL');
+
+            const seasonYear = getSeasonYear();
+            const globalSeason = getGlobalSeason(seasonYear);
+            const deadlineAt = databaseDateTime(globalSeason.deadlineAt);
+            await db.query('UPDATE sessions SET season_year = ? WHERE season_year IS NULL', [seasonYear]);
+            await db.query(
+                'UPDATE sessions SET deadline_date = ? WHERE deadline_date IS NULL',
+                [globalSeason.deadlineDate]
+            );
+            const [mirrorSessions] = await db.query(
+                "SELECT id, season_year FROM sessions WHERE list_mode = 'mirror'"
+            );
+            for (const session of mirrorSessions) {
+                const mirrorSeason = getGlobalSeason(Number(session.season_year));
+                await db.query(
+                    'UPDATE sessions SET deadline_date = ?, deadline_at = ? WHERE id = ?',
+                    [
+                        mirrorSeason.deadlineDate,
+                        databaseDateTime(mirrorSeason.deadlineAt),
+                        session.id
+                    ]
+                );
+            }
+            const [sessionsMissingDeadline] = await db.query(
+                'SELECT id, season_year, deadline_date FROM sessions WHERE deadline_at IS NULL'
+            );
+            for (const session of sessionsMissingDeadline) {
+                const legacyDeadline = getCustomDeadline(databaseDateOnly(session.deadline_date));
+                const deadline = legacyDeadline
+                    ? legacyDeadline.deadlineAt
+                    : getGlobalSeason(Number(session.season_year)).deadlineAt;
+                await db.query('UPDATE sessions SET deadline_at = ? WHERE id = ?', [
+                    databaseDateTime(deadline),
+                    session.id
+                ]);
+            }
+            await db.query(`
+                UPDATE lists l
+                LEFT JOIN sessions s ON s.id = l.session_id
+                SET l.season_year = COALESCE(l.season_year, s.season_year, ?),
+                    l.deadline_date = COALESCE(l.deadline_date, s.deadline_date, ?),
+                    l.deadline_at = COALESCE(l.deadline_at, s.deadline_at, ?),
+                    l.confirmed_at = COALESCE(
+                        l.confirmed_at,
+                        CONVERT_TZ(l.created_at, @@session.time_zone, '+00:00')
+                    )
+                WHERE l.season_year IS NULL
+                    OR l.deadline_date IS NULL
+                    OR l.deadline_at IS NULL
+                    OR l.confirmed_at IS NULL
+            `, [seasonYear, globalSeason.deadlineDate, deadlineAt]);
+            const [legacyListsWithoutCaptain] = await db.query(`
+                SELECT user_id, session_id, season_year, MIN(id) AS first_list_id
+                FROM lists
+                GROUP BY user_id, session_id, season_year
+                HAVING SUM(is_captain) = 0
+            `);
+            for (const listGroup of legacyListsWithoutCaptain) {
+                await db.query('UPDATE lists SET is_captain = TRUE WHERE id = ?', [
+                    listGroup.first_list_id
+                ]);
+            }
+            await db.query(`
+                UPDATE lists l
+                JOIN people p ON p.id = l.person_id
+                SET l.death_date = p.date_of_death
+                WHERE l.death_date IS NULL AND p.date_of_death IS NOT NULL
+            `);
+            await db.query(`
+                ALTER TABLE sessions
+                    MODIFY COLUMN season_year SMALLINT NOT NULL,
+                    MODIFY COLUMN deadline_date DATE NOT NULL,
+                    MODIFY COLUMN deadline_at DATETIME(3) NOT NULL
+            `);
+            await db.query(`
+                ALTER TABLE lists
+                    MODIFY COLUMN season_year SMALLINT NOT NULL,
+                    MODIFY COLUMN deadline_date DATE NOT NULL,
+                    MODIFY COLUMN deadline_at DATETIME(3) NOT NULL,
+                    MODIFY COLUMN confirmed_at DATETIME(3) NOT NULL
+            `);
+
+            const [sessionIndex] = await db.query("SHOW INDEX FROM lists WHERE Key_name = 'idx_lists_session_user'");
+            if (!sessionIndex.length) {
+                await db.query('ALTER TABLE lists ADD INDEX idx_lists_session_user (session_id, user_id)');
+            }
+            const [seasonIndex] = await db.query("SHOW INDEX FROM lists WHERE Key_name = 'idx_lists_season_user'");
+            if (!seasonIndex.length) {
+                await db.query('ALTER TABLE lists ADD INDEX idx_lists_season_user (session_id, season_year, user_id)');
+            }
             try {
                 await db.query('ALTER TABLE lists ADD CONSTRAINT fk_lists_person FOREIGN KEY (person_id) REFERENCES people(id)');
             } catch (e) {
                 // La clave ya existe
+            }
+            const [sessionForeignKey] = await db.query(`
+                SELECT CONSTRAINT_NAME
+                FROM information_schema.KEY_COLUMN_USAGE
+                WHERE TABLE_SCHEMA = DATABASE()
+                    AND TABLE_NAME = 'lists'
+                    AND COLUMN_NAME = 'session_id'
+                    AND REFERENCED_TABLE_NAME = 'sessions'
+            `);
+            if (!sessionForeignKey.length) {
+                await db.query('ALTER TABLE lists ADD CONSTRAINT fk_lists_session FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE');
             }
 
             // Create config table
@@ -169,12 +340,6 @@ async function initializeDatabase(retries = 5, delay = 2000) {
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
                 )
             `);
-
-            // Insert default deadline if it doesn't exist
-            await db.query(`
-                INSERT IGNORE INTO config (config_key, config_value) 
-                VALUES ('deadline_date', ?)
-            `, [process.env.DEADLINE_DATE || '2025-12-31T23:59:59']);
 
             await ensureAdminAccount();
 

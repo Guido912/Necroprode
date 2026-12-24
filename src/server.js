@@ -19,6 +19,7 @@ const allowedOrigins = new Set(
 const authRoutes = require('./routes/auth');
 const listRoutes = require('./routes/list');
 const adminRoutes = require('./routes/admin');
+const sessionRoutes = require('./routes/sessions');
 const initializeDatabase = require('./config/init-db');
 
 app.disable('x-powered-by');
@@ -47,6 +48,7 @@ app.use(express.static('public'));
 app.use('/api/auth', authRoutes);
 app.use('/api/list', listRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/sessions', sessionRoutes);
 
 app.get('/', (req, res) => {
     res.sendFile(__dirname + '/public/index.html');

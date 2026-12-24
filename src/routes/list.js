@@ -4,17 +4,64 @@ const db = require('../config/db');
 const { verifyToken } = require('../middleware/authMiddleware');
 const rateLimit = require('../middleware/rateLimit');
 const wikidata = require('../services/wikidata');
+const gameRules = require('../services/gameRules');
+const { makeLeaderboard } = require('../services/leaderboard');
+const { getSessionMembership } = require('../services/sessionAccess');
 const DUPLICATE_PERSON_MESSAGE = 'La lista debe contener 10 personas distintas; no puedes repetir nombres.';
+
+async function getListScope(sessionId, userId) {
+    if (sessionId === null) {
+        const season = gameRules.getGlobalSeason(gameRules.getSeasonYear());
+        return {
+            sessionId: null,
+            listMode: 'global',
+            seasonYear: season.year,
+            deadlineDate: season.deadlineDate,
+            deadlineAt: season.deadlineAt,
+            memberStatus: 'active'
+        };
+    }
+
+    const session = await getSessionMembership(sessionId, userId);
+    return session ? {
+        sessionId: session.id,
+        listMode: session.list_mode,
+        seasonYear: Number(session.season_year),
+        deadlineDate: gameRules.databaseDateOnly(session.deadline_date),
+        deadlineAt: session.deadline_at,
+        memberStatus: session.member_status
+    } : null;
+}
 
 // Get My List
 router.get('/', verifyToken, async (req, res) => {
+    const sessionId = req.query.sessionId === undefined ? null : Number(req.query.sessionId);
+    if (sessionId !== null && (!Number.isSafeInteger(sessionId) || sessionId <= 0)) {
+        return res.status(400).json({ message: 'Partida inválida.' });
+    }
     try {
-        const [list] = await db.query(`
-            SELECT l.*, p.wikidata_id
-            FROM lists l
-            LEFT JOIN people p ON p.id = l.person_id
-            WHERE l.user_id = ?
-        `, [req.user.id]);
+        const scope = await getListScope(sessionId, req.user.id);
+        if (!scope) {
+            return res.status(404).json({ message: 'No se encontró la partida.' });
+        }
+        if (scope.listMode === 'mirror') {
+            scope.sessionId = null;
+        }
+        const listQuery = scope.sessionId === null
+            ? `SELECT l.*, p.wikidata_id
+                FROM lists l
+                LEFT JOIN people p ON p.id = l.person_id
+                WHERE l.user_id = ? AND l.session_id IS NULL AND l.season_year = ?
+                ORDER BY l.id ASC`
+            : `SELECT l.*, p.wikidata_id
+                FROM lists l
+                LEFT JOIN people p ON p.id = l.person_id
+                WHERE l.user_id = ? AND l.session_id = ? AND l.season_year = ?
+                ORDER BY l.id ASC`;
+        const params = scope.sessionId === null
+            ? [req.user.id, scope.seasonYear]
+            : [req.user.id, scope.sessionId, scope.seasonYear];
+        const [list] = await db.query(listQuery, params);
         res.json(list);
     } catch (error) {
         console.error(error);
@@ -44,8 +91,14 @@ router.get('/people/search', verifyToken, rateLimit({ windowMs: 60 * 1000, max: 
 // Get Deadline Date (for regular users)
 router.get('/deadline', verifyToken, async (req, res) => {
     try {
-        const deadlineString = await getDeadline();
-        res.json({ deadline: deadlineString });
+        const season = gameRules.getGlobalSeason(gameRules.getSeasonYear());
+        res.json({
+            seasonYear: season.year,
+            opensAt: season.startAt.toISOString(),
+            deadline: season.deadlineAt.toISOString(),
+            deadlineDate: season.deadlineDate,
+            canEdit: gameRules.isEditingOpen(season.year, season.deadlineAt)
+        });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Server error' });
@@ -55,47 +108,25 @@ router.get('/deadline', verifyToken, async (req, res) => {
 // Get Leaderboard (available after deadline passes)
 router.get('/leaderboard', verifyToken, async (req, res) => {
     try {
-        const deadlineString = await getDeadline();
-        const deadline = new Date(deadlineString);
-        const now = new Date();
-
-        // Solo permitir ver el leaderboard después del deadline
-        if (now <= deadline) {
-            return res.status(403).json({ 
-                message: 'El leaderboard estará disponible después de la fecha límite',
-                available: false 
-            });
-        }
-
-        // Obtener todos los usuarios excepto admin, ordenados por puntuación
+        const seasonYear = gameRules.getLeaderboardSeasonYear();
         const [users] = await db.query(`
-            SELECT id, COALESCE(NULLIF(display_name, ''), username) AS username, total_score
-            FROM users 
-            WHERE role != 'admin' 
-            ORDER BY total_score DESC, username ASC, id ASC
+            SELECT id, COALESCE(NULLIF(display_name, ''), username) AS username
+            FROM users
+            WHERE role != 'admin'
         `);
-
-        // Para cada usuario, obtener su lista de predicciones
-        const leaderboard = await Promise.all(users.map(async (user, index) => {
-            const [list] = await db.query(`
-                SELECT name, is_dead, age, calculated_points, bonus_points 
-                FROM lists 
-                WHERE user_id = ? 
-                ORDER BY calculated_points DESC, name ASC
-            `, [user.id]);
-
-            return {
-                rank: index + 1,
-                username: user.username,
-                isCurrentUser: String(user.id) === String(req.user.id),
-                total_score: user.total_score || 0,
-                predictions: list
-            };
-        }));
-
+        const [predictions] = await db.query(`
+            SELECT user_id, name, is_dead, age, age_exact, calculated_points,
+                is_captain, death_date, deadline_date, confirmed_at
+            FROM lists
+            WHERE session_id IS NULL AND season_year = ?
+            ORDER BY user_id ASC, name ASC
+        `, [seasonYear]);
+        const leaderboard = makeLeaderboard(users, predictions, seasonYear, req.user.id);
+        const season = gameRules.getGlobalSeason(seasonYear);
         res.json({ 
             available: true,
-            deadline: deadlineString,
+            seasonYear,
+            deadline: season.deadlineAt.toISOString(),
             leaderboard 
         });
     } catch (error) {
@@ -104,36 +135,19 @@ router.get('/leaderboard', verifyToken, async (req, res) => {
     }
 });
 
-// Helper function to get deadline from database
-async function getDeadline() {
-    try {
-        const [rows] = await db.query('SELECT config_value FROM config WHERE config_key = ?', ['deadline_date']);
-        
-        if (rows.length === 0) {
-            // Fallback to environment variable or default
-            return process.env.DEADLINE_DATE || '2025-12-31T23:59:59';
-        }
-        
-        return rows[0].config_value;
-    } catch (error) {
-        console.error('Error getting deadline:', error);
-        // Fallback to environment variable or default
-        return process.env.DEADLINE_DATE || '2025-12-31T23:59:59';
-    }
-}
-
 async function upsertLivingPerson(person, enteredName) {
     await db.query(`
         INSERT INTO people (
-            wikidata_id, canonical_name, description, status, date_of_death, last_verified_at
-        ) VALUES (?, ?, ?, 'alive', NULL, CURRENT_TIMESTAMP)
+            wikidata_id, canonical_name, date_of_birth, description, status, date_of_death, last_verified_at
+        ) VALUES (?, ?, ?, ?, 'alive', NULL, CURRENT_TIMESTAMP)
         ON DUPLICATE KEY UPDATE
             canonical_name = VALUES(canonical_name),
+            date_of_birth = VALUES(date_of_birth),
             description = VALUES(description),
             status = 'alive',
             date_of_death = NULL,
             last_verified_at = CURRENT_TIMESTAMP
-    `, [person.wikidataId, person.name, person.description || null]);
+    `, [person.wikidataId, person.name, person.dateOfBirth || null, person.description || null]);
 
     const [rows] = await db.query(
         'SELECT id FROM people WHERE wikidata_id = ?',
@@ -158,7 +172,11 @@ async function upsertLivingPerson(person, enteredName) {
         ]);
     }
 
-    return { personId, canonicalName: person.name };
+    return {
+        personId,
+        wikidataId: person.wikidataId,
+        canonicalName: person.name
+    };
 }
 
 async function resolveCanonicalPerson(entry) {
@@ -176,7 +194,17 @@ async function resolveCanonicalPerson(entry) {
             error.code = 'PERSON_NOT_FOUND';
             throw error;
         }
-        return { personId: aliases[0].person_id, canonicalName: aliases[0].canonical_name };
+        const person = await wikidata.getLivingPerson(
+            aliases[0].wikidata_id,
+            aliases[0].canonical_name
+        );
+        if (!person) {
+            const error = new Error(`"${entry}" ya no figura como una persona viva en Wikipedia.`);
+            error.code = 'PERSON_NOT_LIVING';
+            throw error;
+        }
+        const storedPerson = await upsertLivingPerson(person, entry);
+        return storedPerson;
     }
 
     if (!entry.wikidataId) {
@@ -201,10 +229,39 @@ router.post('/', verifyToken, async (req, res) => {
         return res.status(403).json({ message: 'Los administradores no pueden crear predicciones.' });
     }
 
-    const { names } = req.body;
+    const body = req.body || {};
+    const { names } = body;
+    const sessionId = body.sessionId === undefined || body.sessionId === null
+        ? null
+        : Number(body.sessionId);
+    if (sessionId !== null && (!Number.isSafeInteger(sessionId) || sessionId <= 0)) {
+        return res.status(400).json({ message: 'Partida inválida.' });
+    }
 
-    if (!Array.isArray(names) || names.length > 10) {
-        return res.status(400).json({ message: 'List must be an array of up to 10 names.' });
+    if (!Array.isArray(names) || names.length !== 10) {
+        return res.status(400).json({ message: 'La lista debe contener exactamente 10 personas.' });
+    }
+    const captainIndex = body.captainIndex;
+    if (!Number.isInteger(captainIndex) || captainIndex < 0 || captainIndex >= 10) {
+        return res.status(400).json({ message: 'Elegí un capitán entre las 10 personas.' });
+    }
+
+    let scope;
+    try {
+        scope = await getListScope(sessionId, req.user.id);
+    } catch (error) {
+        console.error('Error validating list scope:', error);
+        return res.status(500).json({ message: 'Server error' });
+    }
+    if (!scope) return res.status(404).json({ message: 'No se encontró la partida.' });
+    if (scope.listMode === 'mirror') {
+        return res.status(400).json({ message: 'Esta partida usa Mi Lista; no tiene predicciones propias.' });
+    }
+    if (scope.memberStatus === 'retired') {
+        return res.status(403).json({ message: 'Te retiraste de esta partida y la lista está congelada.' });
+    }
+    if (!gameRules.isEditingOpen(scope.seasonYear, scope.deadlineAt)) {
+        return res.status(403).json({ message: 'La ventana de edición de esta lista está cerrada.' });
     }
 
     for (const entry of names) {
@@ -237,20 +294,6 @@ router.post('/', verifyToken, async (req, res) => {
         identityKeys.forEach(key => requestedIdentities.add(key));
     }
 
-    // Check Deadline
-    const deadlineString = await getDeadline();
-    const deadline = new Date(deadlineString);
-    const now = new Date();
-
-    if (isNaN(deadline.getTime())) {
-        console.error('Invalid deadline date:', deadlineString);
-        return res.status(500).json({ message: 'Server configuration error' });
-    }
-
-    if (now > deadline) {
-        return res.status(403).json({ message: 'Que pasó kukardo, se te acabó el tiempo?' });
-    }
-
     let standardizedNames;
     try {
         standardizedNames = await Promise.all(names.map(entry => resolveCanonicalPerson(entry)));
@@ -266,36 +309,63 @@ router.post('/', verifyToken, async (req, res) => {
     if (new Set(personIds).size !== personIds.length) {
         return res.status(400).json({ message: DUPLICATE_PERSON_MESSAGE });
     }
+    if (!standardizedNames[captainIndex]?.personId) {
+        return res.status(400).json({ message: 'El capitán debe pertenecer a las 10 personas elegidas.' });
+    }
 
-    const connection = await db.getConnection();
+    const confirmedAt = new Date(Date.now());
+    if (!gameRules.isEditingOpen(scope.seasonYear, scope.deadlineAt, confirmedAt.getTime())) {
+        return res.status(403).json({ message: 'La ventana de edición de esta lista está cerrada.' });
+    }
+
+    let connection;
     try {
+        connection = await db.getConnection();
         await connection.beginTransaction();
 
         // Clear existing list (Simple replacement strategy)
         // IMPORTANT: In a real app, might want to preserve IDs if they are referenced elsewhere, 
         // but here we just want the current set of names.
-        await connection.query('DELETE FROM lists WHERE user_id = ?', [req.user.id]);
-
-        if (standardizedNames.length > 0) {
-            const values = standardizedNames.map(person => [
-                req.user.id,
-                person.canonicalName,
-                person.personId
-            ]);
+        if (sessionId === null) {
             await connection.query(
-                'INSERT INTO lists (user_id, name, person_id) VALUES ?',
-                [values]
+                'DELETE FROM lists WHERE user_id = ? AND session_id IS NULL AND season_year = ?',
+                [req.user.id, scope.seasonYear]
+            );
+        } else {
+            await connection.query(
+                'DELETE FROM lists WHERE user_id = ? AND session_id = ? AND season_year = ?',
+                [req.user.id, sessionId, scope.seasonYear]
             );
         }
+
+        const values = standardizedNames.map((person, index) => [
+            req.user.id,
+            person.canonicalName,
+            person.personId,
+            sessionId,
+            scope.seasonYear,
+            scope.deadlineDate,
+            gameRules.databaseDateTime(scope.deadlineAt instanceof Date
+                ? scope.deadlineAt
+                : gameRules.parseDatabaseDateTime(scope.deadlineAt)),
+            gameRules.databaseDateTime(confirmedAt),
+            index === captainIndex
+        ]);
+        await connection.query(`
+            INSERT INTO lists (
+                user_id, name, person_id, session_id, season_year,
+                deadline_date, deadline_at, confirmed_at, is_captain
+            ) VALUES ?
+        `, [values]);
 
         await connection.commit();
         res.json({ message: 'List saved successfully' });
     } catch (error) {
-        await connection.rollback();
+        if (connection) await connection.rollback();
         console.error(error);
         res.status(500).json({ message: 'Server error' });
     } finally {
-        connection.release();
+        if (connection) connection.release();
     }
 });
 

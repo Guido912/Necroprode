@@ -19,7 +19,6 @@ This project is designed to be deployed using Docker and Docker Compose.
     JWT_SECRET=a_private_random_secret_of_at_least_32_bytes
     ADMIN_USERNAME=your_admin_username
     ADMIN_PASSWORD=a_private_password_of_12_to_72_bytes
-    DEADLINE_DATE=2025-12-31T23:59:59
     GOOGLE_CLIENT_ID=
     GOOGLE_CLIENT_SECRET=
     GOOGLE_CALLBACK_URL=
@@ -37,6 +36,8 @@ docker-compose up --build
 The application will be available at `http://localhost:3000`.
 The database port is bound to `127.0.0.1` and is not exposed to the public network.
 Cross-origin browser access is disabled by default; set `CORS_ALLOWED_ORIGINS` to a comma-separated list only if a separate trusted frontend needs it.
+The Compose app enables MySQL public-key retrieval for its private container network. Do not enable `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` when connecting to an untrusted or public database; use TLS there instead.
+Season and match deadlines use `America/Argentina/Buenos_Aires`; the global January 20 cutoff is fixed and is not configured through an environment variable.
 
 ## Database Persistence
 Database data is stored in the `mysql-data` Docker volume. This ensures data persists even if the containers are removed.

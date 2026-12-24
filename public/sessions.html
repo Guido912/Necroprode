@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Partidas - Necroprode</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#121212',
+                        primary: '#bb86fc',
+                        secondary: '#03dac6',
+                        surface: '#1e1e1e'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+
+<body class="app-page bg-dark min-h-screen text-gray-200">
+    <nav class="app-nav bg-surface border-b border-gray-800 p-4 mb-8">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-6">
+                <h1 class="text-2xl font-bold text-primary tracking-widest">NECROPRODE</h1>
+                <div class="app-nav-links" data-primary-nav>
+                    <a href="/dashboard.html" class="text-gray-400 hover:text-white transition">Mi Lista</a>
+                    <a href="/sessions.html" aria-current="page">Partidas</a>
+                    <a href="/leaderboard.html" class="text-gray-400 hover:text-white transition">Leaderboard general</a>
+                    <button type="button" data-open-rules>Reglas de juego</button>
+                </div>
+            </div>
+            <div class="app-nav-account">
+                <span class="app-season-status" data-season-status aria-live="off">Cargando temporada...</span>
+                <details class="app-account-menu" aria-label="Menú de cuenta">
+                <summary class="app-account-trigger">
+                    <span class="app-account-avatar" data-account-initial aria-hidden="true">?</span>
+                    <span class="app-account-name" data-account-name>Usuario</span>
+                    <svg class="app-account-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+                    </svg>
+                </summary>
+                <div class="app-account-popover">
+                    <a href="/profile.html" class="app-account-item">Mi perfil</a>
+                    <div class="app-account-divider" role="separator"></div>
+                    <button id="logoutBtn" type="button" class="app-account-item app-account-logout">Cerrar sesión</button>
+                </div>
+                </details>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 max-w-5xl space-y-6">
+        <section class="app-panel p-5 sm:p-7">
+            <div class="app-page-header">
+                <div>
+                <p class="app-eyebrow">Compartí la temporada</p>
+                <h2 class="text-2xl font-bold text-white">Partidas</h2>
+                </div>
+                <span class="app-chip app-chip--success">Cierres en ART</span>
+            </div>
+            <p class="text-sm text-gray-300 mb-6">Unite a salas públicas o ingresá un código privado. Cada partida indica si usa Mi Lista o una lista propia, y cuándo cierra.</p>
+            <div id="message" class="hidden mb-4 rounded-lg p-3 text-sm" role="status" aria-live="polite"></div>
+
+            <form id="joinForm" class="flex flex-col sm:flex-row gap-3" aria-label="Unirse a una partida privada">
+                <label class="sr-only" for="inviteCode">Código de invitación</label>
+                <input id="inviteCode" name="inviteCode" minlength="12" maxlength="12" pattern="[A-Fa-f0-9]{12}" required autocomplete="off"
+                aria-describedby="inviteCodeHelp"
+                    class="input-dark min-w-0 flex-1 px-3 py-2 rounded uppercase" placeholder="Código de invitación">
+                <button id="joinButton" type="submit" class="border border-secondary text-secondary hover:bg-secondary hover:text-dark font-bold px-5 py-2 rounded">
+                    Unirme con código
+                </button>
+            </form>
+            <p id="inviteCodeHelp" class="mt-2 text-xs text-gray-400">Ingresá los 12 caracteres del código que te compartieron.</p>
+        </section>
+
+        <section class="app-panel p-5 sm:p-7" aria-labelledby="mySessionsTitle">
+            <div class="mb-4 flex items-center justify-between gap-3">
+                <h3 id="mySessionsTitle" class="text-xl font-semibold text-white">Mis partidas</h3>
+                <span class="app-chip">Tus salas</span>
+            </div>
+            <div id="mySessions" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <p class="text-gray-400" role="status" aria-live="polite">Cargando partidas...</p>
+            </div>
+        </section>
+
+        <section class="app-panel p-5 sm:p-7" aria-labelledby="publicSessionsTitle">
+            <div class="mb-4 flex items-center justify-between gap-3">
+                <h3 id="publicSessionsTitle" class="text-xl font-semibold text-white">Partidas públicas</h3>
+                <span class="app-chip app-chip--success">Abiertas para unirse</span>
+            </div>
+            <div id="publicSessions" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <p class="text-gray-400" role="status" aria-live="polite">Cargando partidas...</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="/app-ui.js"></script>
+    <script src="/account-menu.js"></script>
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login.html';
+        const messageBox = document.getElementById('message');
+
+        function showMessage(message, isError = false) {
+            messageBox.textContent = message;
+            messageBox.className = `mb-4 rounded-lg border p-3 text-sm ${isError ? 'border-red-800 bg-red-950/50 text-red-200' : 'border-secondary/30 bg-secondary/10 text-gray-100'}`;
+            window.appToast(message, isError ? 'error' : 'success');
+        }
+
+        function formatDeadline(dateString) {
+            const [year, month, day] = String(dateString).slice(0, 10).split('-');
+            return `${day}/${month}/${year} · 23:59:59 ART`;
+        }
+
+        async function apiRequest(url, options = {}) {
+            const response = await fetch(url, {
+                ...options,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+                    ...options.headers
+                }
+            });
+            if (response.status === 401) {
+                localStorage.clear();
+                window.location.href = '/login.html';
+                throw new Error('La sesión expiró. Iniciá sesión nuevamente.');
+            }
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Ocurrió un error.');
+            return data;
+        }
+
+        function createSessionCard(session, isMember) {
+            const card = document.createElement('article');
+            card.className = 'session-card';
+
+            const heading = document.createElement('div');
+            heading.className = 'flex items-start justify-between gap-3';
+            const title = document.createElement('h4');
+            title.className = 'min-w-0 break-words text-lg font-bold text-white';
+            title.textContent = session.name;
+            const visibility = document.createElement('span');
+            visibility.className = 'app-chip app-chip--success shrink-0';
+            visibility.textContent = isMember
+                ? (session.visibility === 'private' ? 'Privada' : 'Pública')
+                : 'Pública';
+            heading.append(title, visibility);
+
+            const badges = document.createElement('div');
+            badges.className = 'mt-4 flex flex-wrap gap-2';
+            const mode = document.createElement('span');
+            mode.className = 'app-chip app-chip--primary';
+            mode.textContent = session.listMode === 'mirror' ? 'Lista general · Espejo' : 'Lista propia';
+            const state = document.createElement('span');
+            state.className = `app-chip ${session.isClosed ? 'app-chip--warning' : 'app-chip--success'}`;
+            state.textContent = session.isClosed
+                ? 'Cerrada · en juego'
+                : `Abierta · cierra ${String(session.deadlineDate).slice(8, 10)}/${String(session.deadlineDate).slice(5, 7)}`;
+            badges.append(mode, state);
+
+            const details = document.createElement('p');
+            details.className = 'mt-3 text-sm text-gray-300';
+            details.textContent = `${session.participantCount} participante${session.participantCount === 1 ? '' : 's'} · cierre ${formatDeadline(session.deadlineDate)}`;
+            card.append(heading, badges, details);
+
+            const actions = document.createElement('div');
+            actions.className = 'mt-auto flex flex-wrap items-center gap-3 pt-5';
+            if (isMember) {
+                const listLink = document.createElement('a');
+                listLink.href = session.listMode === 'mirror'
+                    ? '/dashboard.html'
+                    : `/dashboard.html?session=${encodeURIComponent(session.id)}`;
+                listLink.className = 'app-button-secondary';
+                listLink.textContent = session.listMode === 'mirror' ? 'Ver Mi Lista' : 'Mis predicciones';
+                if (session.listMode === 'mirror') {
+                    listLink.setAttribute('aria-label', 'Ver Mi Lista general, usada también en esta partida espejo');
+                }
+                const leaderboardLink = document.createElement('a');
+                leaderboardLink.href = `/leaderboard.html?session=${encodeURIComponent(session.id)}`;
+                leaderboardLink.className = 'text-sm font-semibold text-secondary underline-offset-4 hover:underline';
+                leaderboardLink.textContent = 'Leaderboard';
+                actions.appendChild(listLink);
+                if (session.isClosed) actions.appendChild(leaderboardLink);
+                else {
+                    const locked = document.createElement('span');
+                    locked.className = 'text-xs text-gray-400';
+                    locked.textContent = '🔒 Las listas se revelan al cierre';
+                    actions.appendChild(locked);
+                }
+                if (session.listMode === 'custom' && session.canEdit && !session.isRetired) {
+                    const importButton = document.createElement('button');
+                    importButton.type = 'button';
+                    importButton.className = 'app-button-secondary';
+                    importButton.textContent = 'Importar desde Mi Lista';
+                    importButton.addEventListener('click', async () => {
+                        importButton.disabled = true;
+                        try {
+                            const ownPicks = await apiRequest(`/api/list?sessionId=${encodeURIComponent(session.id)}`);
+                            if (ownPicks.length > 0) {
+                                const replace = await window.confirmAction({
+                                    title: 'Reemplazar las predicciones de esta sala',
+                                    message: 'La importación reemplaza las personas y el Capitán que ya cargaste en esta partida. ¿Querés continuar?',
+                                    confirmLabel: 'Reemplazar e importar',
+                                    danger: true
+                                });
+                                if (!replace) return;
+                            }
+                            await apiRequest(`/api/sessions/${encodeURIComponent(session.id)}/import-list`, {
+                                method: 'POST',
+                                body: JSON.stringify({})
+                            });
+                            showMessage('Mi Lista se importó con su capitán.');
+                        } catch (error) {
+                            showMessage(error.message, true);
+                        } finally {
+                            importButton.disabled = false;
+                        }
+                    });
+                    actions.appendChild(importButton);
+                }
+                if (session.isRetired) {
+                    const retired = document.createElement('span');
+                    retired.className = 'text-sm text-gray-500';
+                    retired.textContent = 'Retirado (conservado en el historial)';
+                    actions.appendChild(retired);
+                } else {
+                    const leaveButton = document.createElement('button');
+                    leaveButton.type = 'button';
+                    leaveButton.className = 'text-sm text-red-300 hover:text-red-100';
+                    leaveButton.textContent = session.isClosed ? 'Retirarme' : 'Salir de la partida';
+                    leaveButton.addEventListener('click', async () => {
+                        leaveButton.disabled = true;
+                        try {
+                            const leaveMessage = session.isClosed
+                                ? 'La partida ya cerró. Tu participación quedará congelada como retirada en el historial y no se borrará. ¿Querés retirarte?'
+                                : 'Vas a salir de esta partida y se eliminarán tus predicciones mientras siga abierta. ¿Querés continuar?';
+                            const confirmed = await window.confirmAction({
+                                title: session.isClosed ? 'Retirarte de la partida' : 'Salir de la partida',
+                                message: leaveMessage,
+                                confirmLabel: session.isClosed ? 'Retirarme' : 'Salir',
+                                danger: true
+                            });
+                            if (!confirmed) {
+                                leaveButton.disabled = false;
+                                return;
+                            }
+                            const result = await apiRequest(`/api/sessions/${encodeURIComponent(session.id)}/leave`, {
+                                method: 'DELETE'
+                            });
+                            showMessage(result.message);
+                            await loadSessions();
+                        } catch (error) {
+                            showMessage(error.message, true);
+                            leaveButton.disabled = false;
+                        }
+                    });
+                    actions.appendChild(leaveButton);
+                }
+            } else {
+                const joinButton = document.createElement('button');
+                joinButton.type = 'button';
+                joinButton.className = 'app-button-secondary';
+                joinButton.textContent = 'Unirme';
+                joinButton.addEventListener('click', async () => {
+                    joinButton.disabled = true;
+                    try {
+                        await apiRequest(`/api/sessions/${encodeURIComponent(session.id)}/join`, { method: 'POST' });
+                        showMessage('Te uniste a la partida.');
+                        await loadSessions();
+                    } catch (error) {
+                        showMessage(error.message, true);
+                        joinButton.disabled = false;
+                    }
+                });
+                actions.appendChild(joinButton);
+            }
+            card.appendChild(actions);
+            return card;
+        }
+
+        async function loadSessions() {
+            const data = await apiRequest('/api/sessions');
+            const mySessions = document.getElementById('mySessions');
+            const publicSessions = document.getElementById('publicSessions');
+            mySessions.replaceChildren();
+            publicSessions.replaceChildren();
+
+            if (data.mySessions.length) {
+                data.mySessions.forEach(session => mySessions.appendChild(createSessionCard(session, true)));
+            } else {
+                const empty = document.createElement('p');
+                empty.className = 'app-empty-state md:col-span-2';
+                empty.textContent = 'Todavía no participás en ninguna partida. Podés unirte con un código privado o elegir una sala pública.';
+                mySessions.appendChild(empty);
+            }
+            if (data.publicSessions.length) {
+                data.publicSessions.forEach(session => publicSessions.appendChild(createSessionCard(session, false)));
+            } else {
+                const empty = document.createElement('p');
+                empty.className = 'app-empty-state md:col-span-2';
+                empty.textContent = 'No hay partidas públicas abiertas por ahora. Si recibiste una invitación privada, ingresá su código arriba.';
+                publicSessions.appendChild(empty);
+            }
+        }
+
+        document.getElementById('inviteCode').addEventListener('input', event => {
+            event.target.value = event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '');
+        });
+
+        document.getElementById('joinForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = document.getElementById('joinButton');
+            button.disabled = true;
+            try {
+                await apiRequest('/api/sessions/join', {
+                    method: 'POST',
+                    body: JSON.stringify({ inviteCode: document.getElementById('inviteCode').value })
+                });
+                document.getElementById('joinForm').reset();
+                showMessage('Te uniste a la partida.');
+                await loadSessions();
+            } catch (error) {
+                showMessage(error.message, true);
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        async function initialize() {
+            try {
+                const user = await apiRequest('/api/auth/me');
+                if (user.role === 'admin') {
+                    window.location.href = '/admin.html';
+                    return;
+                }
+                setAccountMenuName(user.displayName || user.username);
+                await loadSessions();
+            } catch (error) {
+                if (!messageBox.classList.contains('hidden')) return;
+                showMessage(error.message, true);
+            }
+        }
+
+        initialize();
+    </script>
+</body>
+
+</html>

@@ -2,7 +2,7 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const mysql = require('mysql2/promise');
 
-const environmentKeys = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_PORT'];
+const environmentKeys = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_PORT', 'DB_ALLOW_PUBLIC_KEY_RETRIEVAL'];
 const originalEnvironment = Object.fromEntries(
     environmentKeys.map(key => [key, process.env[key]])
 );
@@ -11,15 +11,18 @@ Object.assign(process.env, {
     DB_USER: 'retry_test',
     DB_PASSWORD: 'retry_test_password',
     DB_NAME: 'retry_test',
-    DB_PORT: '3306'
+    DB_PORT: '3306',
+    DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true'
 });
 
 const originalCreatePool = mysql.createPool;
 let initialPoolPending = true;
+let initialPoolConfiguration;
 let replacementPools = [];
-mysql.createPool = () => {
+mysql.createPool = configuration => {
     if (initialPoolPending) {
         initialPoolPending = false;
+        initialPoolConfiguration = configuration;
         return createPool();
     }
 
@@ -55,6 +58,10 @@ function createPool(overrides = {}) {
         ...overrides
     };
 }
+
+test('enables public key retrieval only when explicitly configured', () => {
+    assert.equal(initialPoolConfiguration.allowPublicKeyRetrieval, true);
+});
 
 async function withImmediateTimers(callback) {
     const originalSetTimeout = global.setTimeout;
