@@ -1,8 +1,8 @@
 # Arquitectura de Necroprode
 
-Actualizado: 23 de diciembre de 2026.
+Actualizado: 26 de diciembre de 2026.
 
-Este documento describe **lo que está implementado actualmente**. Las funciones planeadas se identifican como tales; en particular, todavía no existen partidas/sesiones ni un proceso automático diario para registrar fallecimientos. Para el plan de evolución, ver [ROADMAP.md](./ROADMAP.md). Para configuración y despliegue, ver [DEPLOY.md](./DEPLOY.md).
+Este documento describe **lo que está implementado actualmente**. Las funciones planeadas se identifican como tales; las partidas y sesiones ya están implementadas, mientras que todavía no existe un proceso automático diario para registrar fallecimientos. Para el plan de evolución, ver [ROADMAP.md](./ROADMAP.md). Para configuración y despliegue, ver [DEPLOY.md](./DEPLOY.md).
 
 ## 1. Resumen
 
@@ -134,7 +134,7 @@ El frontend guarda `token`, `role`, `username` y `displayName` en `localStorage`
 | `GET` | `/api/list/people/search?q=...` | JWT, limitado por IP | Busca personas vivas en Wikidata. |
 | `GET` | `/api/list/deadline` | JWT | Lee la fecha límite global. |
 | `GET` | `/api/list/leaderboard` | JWT, después del deadline | Devuelve posiciones y predicciones puntuadas. |
-| `GET` / `POST` | `/api/sessions` | JWT de usuario | Lista partidas propias y públicas disponibles; crea una partida pública o privada. |
+| `GET` / `POST` | `/api/sessions` | JWT de usuario | Lista partidas propias y públicas disponibles; cualquier usuario autenticado puede crear una partida y queda como participante. |
 | `POST` | `/api/sessions/join` | JWT de usuario | Ingresa a una partida privada con su código de invitación. |
 | `POST` | `/api/sessions/:id/join` | JWT de usuario | Ingresa a una partida pública. |
 | `GET` | `/api/sessions/:id` | Miembro | Devuelve los datos de una partida; el código privado solo se muestra a su creador. |
@@ -241,7 +241,7 @@ erDiagram
 - `people` identifica a una persona mediante su ID Wikidata, nombre canónico y estado. `status` puede ser `alive`, `deceased` o `unknown`.
 - `person_aliases` conserva variantes normalizadas para resolver nombres equivalentes.
 - `lists` contiene las predicciones actuales de cada usuario. `session_id` nulo identifica la lista general; un valor identifica una lista propia de partida. `is_captain`, `deadline_at`, `confirmed_at`, `death_date` y `age_exact` respaldan las reglas de puntuación. El vínculo con `people` puede ser nulo para compatibilidad con datos anteriores.
-- `sessions` registra partidas públicas o privadas, el modo inmutable (`mirror` o `custom`), la temporada y su cierre. Las privadas tienen un código de invitación aleatorio generado por administración.
+- `sessions` registra partidas públicas o privadas, el modo inmutable (`mirror` o `custom`), la temporada y su cierre. Las privadas tienen un código aleatorio que solo puede consultar la persona creadora.
 - `session_members` controla el acceso y conserva como retirado a quien deja una partida después del cierre.
 - `age`, `is_dead` y `calculated_points` se guardan en cada predicción; `bonus_points` queda solo por compatibilidad y no se suma al puntaje.
 - `config` permanece por compatibilidad con instalaciones anteriores; la aplicación ya no la consulta para calcular cierres.

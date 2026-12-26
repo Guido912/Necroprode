@@ -997,6 +997,89 @@ body.app-page--auth {
     transform: translateY(-2px);
 }
 
+.app-page .app-create-session {
+    overflow: hidden;
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-md);
+    background: rgba(10, 9, 15, 0.2);
+}
+
+.app-page .app-create-session-summary {
+    display: flex;
+    min-height: 76px;
+    padding: 0.9rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    background: rgba(197, 162, 255, 0.07);
+    cursor: pointer;
+    list-style: none;
+}
+
+.app-page .app-create-session-summary::-webkit-details-marker {
+    display: none;
+}
+
+.app-page .app-create-session-summary:hover,
+.app-page .app-create-session[open] .app-create-session-summary {
+    background: rgba(197, 162, 255, 0.12);
+}
+
+.app-page .app-create-session-icon {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid rgba(197, 162, 255, 0.4);
+    border-radius: 50%;
+    color: var(--app-primary);
+    font-size: 1.4rem;
+    font-weight: 500;
+}
+
+.app-page .app-create-session-form {
+    display: grid;
+    padding: 1.1rem;
+    gap: 1.1rem;
+    border-top: 1px solid var(--app-border);
+}
+
+.app-page .app-button-primary {
+    display: inline-flex;
+    min-height: 46px;
+    padding: 0.7rem 1.15rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--app-primary);
+    border-radius: var(--app-radius-sm);
+    color: #17121f;
+    background: var(--app-primary);
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color var(--app-transition-fast), border-color var(--app-transition-fast);
+}
+
+.app-page .app-button-primary:hover:not(:disabled) {
+    border-color: #d4baff;
+    background: #d4baff;
+}
+
+.app-page .app-button-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.app-page .app-created-session-notice {
+    display: grid;
+    margin: 0 1.1rem 1.1rem;
+    padding: 1rem;
+    gap: 0.9rem;
+    border: 1px solid rgba(104, 229, 210, 0.32);
+    border-radius: var(--app-radius-md);
+    background: rgba(104, 229, 210, 0.06);
+}
+
 .app-page .mode-choice {
     display: block;
     height: 100%;

@@ -4,6 +4,7 @@ const db = require('../config/db');
 const { verifyToken } = require('../middleware/authMiddleware');
 const rateLimit = require('../middleware/rateLimit');
 const gameRules = require('../services/gameRules');
+const { prepareSessionCreation, SessionCreationError } = require('../services/sessionCreation');
 const { makeLeaderboard } = require('../services/leaderboard');
 const { getSessionMembership } = require('../services/sessionAccess');
 const wikidata = require('../services/wikidata');
@@ -56,13 +57,13 @@ router.get('/', async (req, res) => {
     try {
         const [mySessions] = await db.query(`
             SELECT s.id, s.name, s.visibility, s.list_mode, s.season_year,
-                s.deadline_date, s.deadline_at, s.owner_id, sm.status AS member_status,
+                s.deadline_date, s.deadline_at, s.owner_id, s.invite_code, sm.status AS member_status,
                 COUNT(all_members.user_id) AS participant_count
             FROM sessions s
             JOIN session_members sm ON sm.session_id = s.id AND sm.user_id = ?
             LEFT JOIN session_members all_members ON all_members.session_id = s.id
             GROUP BY s.id, s.name, s.visibility, s.list_mode, s.season_year,
-                s.deadline_date, s.deadline_at, s.owner_id, sm.status
+                s.deadline_date, s.deadline_at, s.owner_id, s.invite_code, sm.status
             ORDER BY s.created_at DESC, s.id DESC
         `, [req.user.id]);
         const [publicSessions] = await db.query(`
@@ -83,10 +84,15 @@ router.get('/', async (req, res) => {
         `, [gameRules.databaseDateTime(new Date(Date.now())), req.user.id]);
 
         res.json({
-            mySessions: mySessions.map(session => ({
-                ...toPublicSession(session, req.user.id),
-                inviteCode: null
-            })),
+            mySessions: mySessions.map(session => {
+                const publicSession = toPublicSession(session, req.user.id);
+                return {
+                    ...publicSession,
+                    inviteCode: publicSession.isOwner && session.visibility === 'private'
+                        ? session.invite_code
+                        : null
+                };
+            }),
             publicSessions: publicSessions.map(session => ({
                 ...toPublicSession(session, req.user.id),
                 isOwner: false,
@@ -99,8 +105,66 @@ router.get('/', async (req, res) => {
     }
 });
 
-router.post('/', (req, res) => {
-    res.status(403).json({ message: 'Las partidas solo pueden ser creadas por un administrador.' });
+router.post('/', rateLimit({ windowMs: 60 * 60 * 1000, max: 5 }), async (req, res) => {
+    let session;
+    try {
+        session = prepareSessionCreation(req.body || {});
+    } catch (error) {
+        if (error instanceof SessionCreationError) {
+            return res.status(400).json({ message: error.message });
+        }
+        throw error;
+    }
+
+    let connection;
+    try {
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+        const [result] = await connection.query(`
+            INSERT INTO sessions (
+                owner_id, name, visibility, list_mode, season_year,
+                deadline_date, deadline_at, invite_code
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+            req.user.id,
+            session.name,
+            session.visibility,
+            session.listMode,
+            session.seasonYear,
+            session.deadlineDate,
+            session.deadlineAtDatabase,
+            session.inviteCode
+        ]);
+        if (req.user.role !== 'admin') {
+            await connection.query(
+                'INSERT INTO session_members (session_id, user_id, status) VALUES (?, ?, ?)',
+                [result.insertId, req.user.id, 'active']
+            );
+        }
+        await connection.commit();
+        res.status(201).json({
+            id: result.insertId,
+            name: session.name,
+            visibility: session.visibility,
+            listMode: session.listMode,
+            seasonYear: session.seasonYear,
+            deadlineDate: session.deadlineDate,
+            deadline: session.deadline,
+            inviteCode: session.inviteCode
+        });
+    } catch (error) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error('Error rolling back session creation:', rollbackError);
+            }
+        }
+        console.error('Error creating session:', error);
+        res.status(500).json({ message: 'No se pudo crear la partida.' });
+    } finally {
+        if (connection) connection.release();
+    }
 });
 
 async function joinSession(req, res, sessionId, inviteCode) {
@@ -184,7 +248,9 @@ router.get('/:id', async (req, res) => {
                 member_status: session.member_status,
                 participant_count: counts[0].participant_count
             }, req.user.id),
-            inviteCode: null
+            inviteCode: String(session.owner_id) === String(req.user.id) && session.visibility === 'private'
+                ? session.invite_code
+                : null
         });
     } catch (error) {
         console.error('Error loading session:', error);

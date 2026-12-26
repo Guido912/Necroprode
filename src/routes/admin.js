@@ -1,9 +1,9 @@
 const express = require('express');
-const crypto = require('crypto');
 const router = express.Router();
 const db = require('../config/db');
 const { verifyAdmin } = require('../middleware/authMiddleware');
 const gameRules = require('../services/gameRules');
+const { prepareSessionCreation, SessionCreationError } = require('../services/sessionCreation');
 const wikidata = require('../services/wikidata');
 const { makeLeaderboard, scorePrediction } = require('../services/leaderboard');
 
@@ -90,54 +90,16 @@ router.get('/sessions', verifyAdmin, async (req, res) => {
 });
 
 router.post('/sessions', verifyAdmin, async (req, res) => {
-    const body = req.body || {};
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
-    const visibility = body.visibility;
-    const listMode = body.listMode;
-    const seasonYear = Number(body.seasonYear);
-    const currentYear = gameRules.getSeasonYear();
-
-    if (!name || name.length > 80) {
-        return res.status(400).json({ message: 'El nombre debe tener entre 1 y 80 caracteres.' });
-    }
-    if (visibility !== 'public' && visibility !== 'private') {
-        return res.status(400).json({ message: 'La visibilidad debe ser pública o privada.' });
-    }
-    if (listMode !== 'mirror' && listMode !== 'custom') {
-        return res.status(400).json({ message: 'Elegí un modo de juego válido.' });
-    }
-    if (!Number.isInteger(seasonYear) || seasonYear < currentYear || seasonYear > currentYear + 1) {
-        return res.status(400).json({ message: 'La temporada debe ser la actual o la siguiente.' });
-    }
-
-    let deadlineDate;
-    let deadlineAt;
-    if (listMode === 'mirror') {
-        const season = gameRules.getGlobalSeason(seasonYear);
-        deadlineDate = season.deadlineDate;
-        deadlineAt = season.deadlineAt;
-        if (gameRules.hasDeadlinePassed(deadlineAt)) {
-            return res.status(400).json({ message: 'El cierre fijo de Mi Lista para esa temporada ya pasó.' });
+    let session;
+    try {
+        session = prepareSessionCreation(req.body || {});
+    } catch (error) {
+        if (error instanceof SessionCreationError) {
+            return res.status(400).json({ message: error.message });
         }
-    } else {
-        const customDeadline = gameRules.getCustomDeadline(body.deadlineDate);
-        if (
-            !customDeadline ||
-            !customDeadline.deadlineDate.startsWith(`${seasonYear}-`) ||
-            customDeadline.deadlineDate > `${seasonYear}-12-31` ||
-            customDeadline.deadlineAt.getTime() <= Date.now()
-        ) {
-            return res.status(400).json({
-                message: 'La fecha límite debe ser futura y no superar el 31 de diciembre de la temporada.'
-            });
-        }
-        deadlineDate = customDeadline.deadlineDate;
-        deadlineAt = customDeadline.deadlineAt;
+        throw error;
     }
 
-    const inviteCode = visibility === 'private'
-        ? crypto.randomBytes(6).toString('hex').toUpperCase()
-        : null;
     try {
         const [result] = await db.query(`
             INSERT INTO sessions (
@@ -146,23 +108,23 @@ router.post('/sessions', verifyAdmin, async (req, res) => {
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `, [
             req.user.id,
-            name,
-            visibility,
-            listMode,
-            seasonYear,
-            deadlineDate,
-            gameRules.databaseDateTime(deadlineAt),
-            inviteCode
+            session.name,
+            session.visibility,
+            session.listMode,
+            session.seasonYear,
+            session.deadlineDate,
+            session.deadlineAtDatabase,
+            session.inviteCode
         ]);
         res.status(201).json({
             id: result.insertId,
-            name,
-            visibility,
-            listMode,
-            seasonYear,
-            deadlineDate,
-            deadline: deadlineAt.toISOString(),
-            inviteCode
+            name: session.name,
+            visibility: session.visibility,
+            listMode: session.listMode,
+            seasonYear: session.seasonYear,
+            deadlineDate: session.deadlineDate,
+            deadline: session.deadline,
+            inviteCode: session.inviteCode
         });
     } catch (error) {
         console.error('Error creating admin session:', error);

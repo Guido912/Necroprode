@@ -51,13 +51,39 @@ const sessions = new Map([
         id: 6, name: 'Lista propia', visibility: 'public', invite_code: null,
         list_mode: 'custom', season_year: 2020, deadline_date: '2020-06-15',
         deadline_at: new Date('2020-06-16T03:00:00.000Z'), owner_id: 90, members: [7, 8]
+    }],
+    [7, {
+        id: 7, name: 'Creada por participante', visibility: 'private', invite_code: 'FEDCBA654321',
+        list_mode: 'custom', season_year: currentYear, deadline_date: `${currentYear}-12-31`,
+        deadline_at: openDeadline, owner_id: 7, members: [7]
     }]
 ]);
 const joinedUsers = [];
 const importedRows = [];
+const createdSessionRows = [];
+const createdSessionMembers = [];
 
 db.query = async (sql, params = []) => {
     const statement = sql.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (statement.includes('from sessions s join session_members sm') &&
+        statement.includes('count(all_members.user_id)')) {
+        const userId = Number(params[0]);
+        return [[...sessions.values()]
+            .filter(session => session.members.includes(userId))
+            .map(session => ({
+                id: session.id,
+                owner_id: session.owner_id,
+                name: session.name,
+                visibility: session.visibility,
+                invite_code: session.invite_code,
+                list_mode: session.list_mode,
+                season_year: session.season_year,
+                deadline_date: session.deadline_date,
+                deadline_at: session.deadline_at,
+                member_status: 'active',
+                participant_count: session.members.length
+            })), []];
+    }
     if (statement.includes('from sessions s join session_members sm')) {
         const session = sessions.get(Number(params[0]));
         if (!session || !session.members.includes(Number(params[1]))) return [[], []];
@@ -75,6 +101,7 @@ db.query = async (sql, params = []) => {
             left_at: null
         }], []];
     }
+    if (statement.includes("where s.visibility = 'public'")) return [[], []];
     if (statement.startsWith('select id, visibility, invite_code, deadline_at from sessions')) {
         const session = sessions.get(Number(params[0]));
         return [session ? [{
@@ -149,7 +176,16 @@ db.query = async (sql, params = []) => {
 db.getConnection = async () => ({
     beginTransaction: async () => {},
     query: async (sql, params) => {
-        if (sql.includes('INSERT INTO lists')) importedRows.push(...params[0]);
+        const statement = sql.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (statement.startsWith('insert into sessions')) {
+            createdSessionRows.push(params);
+            return [{ insertId: 100 + createdSessionRows.length }, []];
+        }
+        if (statement.startsWith('insert into session_members')) {
+            createdSessionMembers.push(params);
+            return [{ affectedRows: 1 }, []];
+        }
+        if (statement.includes('insert into lists')) importedRows.push(...params[0]);
         return [{ affectedRows: 10 }, []];
     },
     commit: async () => {},
@@ -186,14 +222,63 @@ after(async () => {
     });
 });
 
-test('only administrators can create sessions', async () => {
+test('authenticated users create a session and join it as its owner', async () => {
+    createdSessionRows.length = 0;
+    createdSessionMembers.length = 0;
     const response = await fetch(`${await baseUrl}/api/sessions`, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'No autorizada', visibility: 'public' })
+        body: JSON.stringify({
+            name: 'Sala privada',
+            visibility: 'private',
+            listMode: 'custom',
+            seasonYear: currentYear,
+            deadlineDate: `${currentYear}-12-31`
+        })
     });
 
-    assert.equal(response.status, 403);
+    assert.equal(response.status, 201);
+    const data = await response.json();
+    assert.equal(data.name, 'Sala privada');
+    assert.match(data.inviteCode, /^[A-F0-9]{12}$/);
+    assert.equal(createdSessionRows.length, 1);
+    assert.equal(createdSessionRows[0][0], 7);
+    assert.equal(createdSessionRows[0][1], 'Sala privada');
+    assert.deepEqual(createdSessionMembers, [[101, 7, 'active']]);
+});
+
+test('session creation rejects invalid modes before opening a transaction', async () => {
+    createdSessionRows.length = 0;
+    const response = await fetch(`${await baseUrl}/api/sessions`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+            name: 'Sala inválida',
+            visibility: 'public',
+            listMode: 'invalid',
+            seasonYear: currentYear
+        })
+    });
+
+    assert.equal(response.status, 400);
+    assert.equal(createdSessionRows.length, 0);
+});
+
+test('private invite codes are visible only to the session owner', async () => {
+    const headers = { authorization: `Bearer ${token}` };
+    const listing = await fetch(`${await baseUrl}/api/sessions`, { headers });
+    assert.equal(listing.status, 200);
+    const mySessions = (await listing.json()).mySessions;
+    assert.equal(mySessions.find(session => session.id === 7).inviteCode, 'FEDCBA654321');
+    assert.equal(mySessions.find(session => session.id === 1).inviteCode, null);
+
+    const owner = await fetch(`${await baseUrl}/api/sessions/7`, { headers });
+    assert.equal(owner.status, 200);
+    assert.equal((await owner.json()).inviteCode, 'FEDCBA654321');
+
+    const participant = await fetch(`${await baseUrl}/api/sessions/1`, { headers });
+    assert.equal(participant.status, 200);
+    assert.equal((await participant.json()).inviteCode, null);
 });
 
 test('private invite codes and public joins admit participants before the deadline only', async () => {

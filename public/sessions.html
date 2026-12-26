@@ -57,30 +57,116 @@
     </nav>
 
     <main class="container mx-auto px-4 max-w-5xl space-y-6">
-        <section class="app-panel p-5 sm:p-7">
+        <section class="app-panel app-panel--raised space-y-6 p-5 sm:p-7">
             <div class="app-page-header">
                 <div>
-                <p class="app-eyebrow">Compartí la temporada</p>
-                <h2 class="text-2xl font-bold text-white">Partidas</h2>
+                    <p class="app-eyebrow">Jugá con otras personas</p>
+                    <h2 class="text-2xl font-bold text-white">Partidas</h2>
                 </div>
-                <span class="app-chip app-chip--success">Cierres en ART</span>
             </div>
-            <p class="text-sm text-gray-300 mb-6">Unite a salas públicas o ingresá un código privado. Cada partida indica si usa Mi Lista o una lista propia, y cuándo cierra.</p>
+            <p class="-mt-4 text-sm text-gray-300">Creá una sala para jugar con otras personas, unite a una partida pública o ingresá un código privado.</p>
             <div id="message" class="hidden mb-4 rounded-lg p-3 text-sm" role="status" aria-live="polite"></div>
 
-            <form id="joinForm" class="flex flex-col sm:flex-row gap-3" aria-label="Unirse a una partida privada">
-                <label class="sr-only" for="inviteCode">Código de invitación</label>
-                <input id="inviteCode" name="inviteCode" minlength="12" maxlength="12" pattern="[A-Fa-f0-9]{12}" required autocomplete="off"
-                aria-describedby="inviteCodeHelp"
-                    class="input-dark min-w-0 flex-1 px-3 py-2 rounded uppercase" placeholder="Código de invitación">
-                <button id="joinButton" type="submit" class="border border-secondary text-secondary hover:bg-secondary hover:text-dark font-bold px-5 py-2 rounded">
-                    Unirme con código
-                </button>
-            </form>
-            <p id="inviteCodeHelp" class="mt-2 text-xs text-gray-400">Ingresá los 12 caracteres del código que te compartieron.</p>
+            <details id="createSessionDisclosure" class="app-create-session">
+                <summary class="app-create-session-summary">
+                    <span class="flex min-w-0 items-center gap-3">
+                        <span class="app-create-session-icon" aria-hidden="true">+</span>
+                        <span class="min-w-0">
+                            <span class="block font-bold text-white">Crear una partida</span>
+                            <span class="mt-1 block text-sm font-normal text-gray-300">Elegí el modo, la visibilidad y el cierre.</span>
+                        </span>
+                    </span>
+                    <span class="app-chip app-chip--primary shrink-0">Nueva sala</span>
+                </summary>
+                <form id="createSessionForm" class="app-create-session-form">
+                    <label for="sessionName" class="block text-sm font-semibold text-gray-200">
+                        Nombre de la partida
+                        <input id="sessionName" name="name" maxlength="80" required autocomplete="off" class="input-dark mt-1 block w-full px-3 py-2 rounded">
+                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label for="sessionVisibility" class="block text-sm font-semibold text-gray-200">
+                            Visibilidad
+                            <select id="sessionVisibility" name="visibility" class="input-dark mt-1 block w-full px-3 py-2 rounded">
+                                <option value="public">Pública</option>
+                                <option value="private">Privada · con código</option>
+                            </select>
+                        </label>
+                        <label for="sessionSeasonYear" class="block text-sm font-semibold text-gray-200">
+                            Temporada
+                            <select id="sessionSeasonYear" name="seasonYear" required class="input-dark mt-1 block w-full px-3 py-2 rounded"></select>
+                        </label>
+                    </div>
+                    <fieldset>
+                        <legend class="mb-2 text-sm font-semibold text-gray-200">Modo de juego</legend>
+                        <div class="grid gap-3 md:grid-cols-2">
+                            <label class="mode-choice">
+                                <span class="flex items-start gap-3">
+                                    <input id="sessionModeMirror" type="radio" name="sessionMode" value="mirror" checked aria-checked="true">
+                                    <span>
+                                        <span class="block font-semibold text-white">Espejo de Mi Lista</span>
+                                        <span class="mt-1 block text-sm text-gray-300">Usa tus 10 personas y Capitán globales.</span>
+                                    </span>
+                                </span>
+                            </label>
+                            <label class="mode-choice">
+                                <span class="flex items-start gap-3">
+                                    <input id="sessionModeCustom" type="radio" name="sessionMode" value="custom" aria-checked="false">
+                                    <span>
+                                        <span class="block font-semibold text-white">Lista propia</span>
+                                        <span class="mt-1 block text-sm text-gray-300">Cada participante arma una lista para esta sala.</span>
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <div id="mirrorDeadlineInfo" class="rounded-lg border border-gray-700 bg-black/15 p-3 text-sm text-gray-200" role="status"></div>
+                    <div id="mirrorDeadlineError" class="hidden text-sm text-red-300" role="status" aria-live="polite"></div>
+                    <label id="customDeadlineFields" for="customDeadlineDate" class="hidden block text-sm font-semibold text-gray-200">
+                        Fecha límite
+                        <input id="customDeadlineDate" type="date" aria-describedby="customDeadlineHelp customDeadlineValidation" class="input-dark mt-1 block w-full px-3 py-2 rounded">
+                        <span id="customDeadlineHelp" class="mt-2 block text-xs font-normal text-gray-300">Último día para editar la lista. La fecha debe ser futura y estar dentro de la temporada.</span>
+                        <span id="customDeadlineValidation" class="mt-1 block text-xs text-gray-300" role="status" aria-live="polite"></span>
+                    </label>
+                    <div class="flex flex-col gap-3 border-t border-gray-700 pt-4 sm:flex-row sm:items-center">
+                        <button id="createSessionBtn" type="submit" class="app-button-primary" disabled>
+                            Crear partida
+                        </button>
+                        <p id="createSessionMessage" class="text-sm text-gray-300" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
+                <div id="createdSessionNotice" class="hidden app-created-session-notice" role="status" aria-live="polite">
+                    <div>
+                        <p class="font-semibold text-white">Partida privada creada</p>
+                        <p class="mt-1 text-sm text-gray-300">Compartí este código para que otras personas puedan entrar.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <code id="createdInviteCode" class="rounded bg-black/25 px-3 py-2 font-bold tracking-wider text-secondary"></code>
+                        <button id="copyCreatedInviteCode" type="button" class="app-button-secondary">Copiar código</button>
+                    </div>
+                </div>
+            </details>
+
+            <div id="adminSessionNotice" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-700 bg-black/15 p-4">
+                <p class="text-sm text-gray-300">Desde el panel podés gestionar las partidas y sus participantes.</p>
+                <a href="/admin.html" class="app-button-secondary">Administrar partidas</a>
+            </div>
+
+            <div id="joinPanel" class="border-t border-gray-700 pt-5">
+                <h3 class="text-base font-semibold text-white">¿Tenés un código de invitación?</h3>
+                <p id="inviteCodeHelp" class="mt-1 text-sm text-gray-400">Ingresá los 12 caracteres para unirte a una partida privada.</p>
+                <form id="joinForm" class="mt-3 flex flex-col gap-3 sm:flex-row" aria-label="Unirse a una partida privada">
+                    <label class="sr-only" for="inviteCode">Código de invitación</label>
+                    <input id="inviteCode" name="inviteCode" minlength="12" maxlength="12" pattern="[A-Fa-f0-9]{12}" required autocomplete="off"
+                        aria-describedby="inviteCodeHelp"
+                        class="input-dark min-w-0 flex-1 px-3 py-2 rounded uppercase" placeholder="Código de invitación">
+                    <button id="joinButton" type="submit" class="app-button-secondary">
+                        Unirme con código
+                    </button>
+                </form>
+            </div>
         </section>
 
-        <section class="app-panel p-5 sm:p-7" aria-labelledby="mySessionsTitle">
+        <section id="mySessionsSection" class="app-panel p-5 sm:p-7" aria-labelledby="mySessionsTitle">
             <div class="mb-4 flex items-center justify-between gap-3">
                 <h3 id="mySessionsTitle" class="text-xl font-semibold text-white">Mis partidas</h3>
                 <span class="app-chip">Tus salas</span>
@@ -90,7 +176,7 @@
             </div>
         </section>
 
-        <section class="app-panel p-5 sm:p-7" aria-labelledby="publicSessionsTitle">
+        <section id="publicSessionsSection" class="app-panel p-5 sm:p-7" aria-labelledby="publicSessionsTitle">
             <div class="mb-4 flex items-center justify-between gap-3">
                 <h3 id="publicSessionsTitle" class="text-xl font-semibold text-white">Partidas públicas</h3>
                 <span class="app-chip app-chip--success">Abiertas para unirse</span>
@@ -112,11 +198,6 @@
             messageBox.textContent = message;
             messageBox.className = `mb-4 rounded-lg border p-3 text-sm ${isError ? 'border-red-800 bg-red-950/50 text-red-200' : 'border-secondary/30 bg-secondary/10 text-gray-100'}`;
             window.appToast(message, isError ? 'error' : 'success');
-        }
-
-        function formatDeadline(dateString) {
-            const [year, month, day] = String(dateString).slice(0, 10).split('-');
-            return `${day}/${month}/${year} · 23:59:59 ART`;
         }
 
         async function apiRequest(url, options = {}) {
@@ -168,12 +249,26 @@
 
             const details = document.createElement('p');
             details.className = 'mt-3 text-sm text-gray-300';
-            details.textContent = `${session.participantCount} participante${session.participantCount === 1 ? '' : 's'} · cierre ${formatDeadline(session.deadlineDate)}`;
+            details.textContent = `${session.participantCount} participante${session.participantCount === 1 ? '' : 's'}`;
             card.append(heading, badges, details);
 
             const actions = document.createElement('div');
             actions.className = 'mt-auto flex flex-wrap items-center gap-3 pt-5';
             if (isMember) {
+                if (session.isOwner && session.visibility === 'private' && session.inviteCode && !session.isClosed) {
+                    const invite = document.createElement('div');
+                    invite.className = 'mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-gray-700 bg-black/15 p-3';
+                    const code = document.createElement('code');
+                    code.className = 'font-bold tracking-wider text-secondary';
+                    code.textContent = session.inviteCode;
+                    const copyButton = document.createElement('button');
+                    copyButton.type = 'button';
+                    copyButton.className = 'app-button-secondary';
+                    copyButton.textContent = 'Copiar código';
+                    copyButton.addEventListener('click', () => copyInviteCode(session.inviteCode, copyButton));
+                    invite.append(code, copyButton);
+                    card.appendChild(invite);
+                }
                 const listLink = document.createElement('a');
                 listLink.href = session.listMode === 'mirror'
                     ? '/dashboard.html'
@@ -311,6 +406,185 @@
             }
         }
 
+        function todayInArgentina() {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(new Date());
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+            return `${values.year}-${values.month}-${values.day}`;
+        }
+
+        const createSessionForm = document.getElementById('createSessionForm');
+        const sessionModeInputs = document.querySelectorAll('input[name="sessionMode"]');
+        const seasonYearInput = document.getElementById('sessionSeasonYear');
+        const customDeadlineInput = document.getElementById('customDeadlineDate');
+        const customDeadlineValidation = document.getElementById('customDeadlineValidation');
+        const createSessionButton = document.getElementById('createSessionBtn');
+        let currentSeasonYear = null;
+        let isAdminUser = false;
+
+        function selectedSessionMode() {
+            return document.querySelector('input[name="sessionMode"]:checked')?.value || 'mirror';
+        }
+
+        function validateCustomDeadline() {
+            const deadline = customDeadlineInput.value;
+            const seasonYear = seasonYearInput.value;
+            const valid = Boolean(deadline) &&
+                deadline.startsWith(`${seasonYear}-`) &&
+                deadline <= `${seasonYear}-12-31` &&
+                deadline >= todayInArgentina();
+            customDeadlineValidation.textContent = !deadline
+                ? 'Elegí una fecha límite.'
+                : deadline < todayInArgentina()
+                    ? 'La fecha debe ser hoy o un día futuro.'
+                    : !deadline.startsWith(`${seasonYear}-`) || deadline > `${seasonYear}-12-31`
+                        ? `La fecha debe estar dentro de ${seasonYear} y no superar el 31/12.`
+                        : 'Fecha válida.';
+            customDeadlineInput.setAttribute('aria-invalid', String(!valid));
+            customDeadlineValidation.className = `mt-1 block text-xs ${valid ? 'text-secondary' : 'text-red-300'}`;
+            return valid;
+        }
+
+        function updateSessionModeFields() {
+            const mirror = selectedSessionMode() === 'mirror';
+            const seasonYear = Number(seasonYearInput.value);
+            sessionModeInputs.forEach(input => input.setAttribute('aria-checked', String(input.checked)));
+            document.getElementById('mirrorDeadlineInfo').classList.toggle('hidden', !mirror);
+            document.getElementById('customDeadlineFields').classList.toggle('hidden', mirror);
+            document.getElementById('mirrorDeadlineError').classList.add('hidden');
+            customDeadlineInput.required = !mirror;
+            customDeadlineInput.min = seasonYear === currentSeasonYear
+                ? todayInArgentina()
+                : `${seasonYear}-01-01`;
+            customDeadlineInput.max = `${seasonYear}-12-31`;
+            if (!customDeadlineInput.value || !customDeadlineInput.value.startsWith(`${seasonYear}-`)) {
+                customDeadlineInput.value = `${seasonYear}-12-31`;
+            }
+
+            if (mirror) {
+                document.getElementById('mirrorDeadlineInfo').textContent =
+                    `Usa el mismo cierre que Mi Lista: 20/01/${seasonYear}.`;
+                const isPast = `${seasonYear}-01-20` < todayInArgentina();
+                const error = document.getElementById('mirrorDeadlineError');
+                error.textContent = isPast
+                    ? `El cierre de Mi Lista para ${seasonYear} ya pasó. Elegí otra temporada o el modo Lista propia.`
+                    : '';
+                error.classList.toggle('hidden', !isPast);
+                createSessionButton.disabled = isPast;
+            } else {
+                createSessionButton.disabled = !validateCustomDeadline();
+            }
+        }
+
+        async function loadCreationMetadata() {
+            try {
+                const season = await apiRequest('/api/list/deadline');
+                currentSeasonYear = Number(season.seasonYear);
+                seasonYearInput.replaceChildren();
+                [currentSeasonYear, currentSeasonYear + 1].forEach(year => {
+                    const option = document.createElement('option');
+                    option.value = year;
+                    option.textContent = String(year);
+                    seasonYearInput.appendChild(option);
+                });
+                if (selectedSessionMode() === 'mirror' &&
+                    `${currentSeasonYear}-01-20` < todayInArgentina()) {
+                    seasonYearInput.value = String(currentSeasonYear + 1);
+                }
+                updateSessionModeFields();
+            } catch (error) {
+                document.getElementById('createSessionMessage').textContent = error.message;
+                document.getElementById('createSessionMessage').className = 'text-sm text-red-300';
+                createSessionButton.disabled = true;
+            }
+        }
+
+        async function copyInviteCode(code, button) {
+            try {
+                await navigator.clipboard.writeText(code);
+                window.appToast('Código de invitación copiado.', 'success');
+                button.textContent = 'Copiado';
+                window.setTimeout(() => { button.textContent = 'Copiar código'; }, 2000);
+            } catch (error) {
+                console.error('Error copiando el código de invitación:', error);
+                window.appToast('No se pudo copiar el código. Seleccionalo y copialo manualmente.', 'error');
+            }
+        }
+
+        document.getElementById('copyCreatedInviteCode').addEventListener('click', event => {
+            copyInviteCode(
+                document.getElementById('createdInviteCode').textContent,
+                event.currentTarget
+            );
+        });
+
+        sessionModeInputs.forEach(input => input.addEventListener('change', () => {
+            if (selectedSessionMode() === 'mirror' &&
+                `${seasonYearInput.value}-01-20` < todayInArgentina() &&
+                String(seasonYearInput.value) === String(currentSeasonYear)) {
+                seasonYearInput.value = String(currentSeasonYear + 1);
+            }
+            updateSessionModeFields();
+        }));
+        seasonYearInput.addEventListener('change', updateSessionModeFields);
+        customDeadlineInput.addEventListener('input', updateSessionModeFields);
+        createSessionForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            const listMode = selectedSessionMode();
+            if ((listMode === 'custom' && !validateCustomDeadline()) || createSessionButton.disabled) {
+                if (listMode === 'custom') customDeadlineInput.focus();
+                return;
+            }
+
+            const payload = {
+                name: document.getElementById('sessionName').value,
+                visibility: document.getElementById('sessionVisibility').value,
+                listMode,
+                seasonYear: Number(seasonYearInput.value)
+            };
+            if (listMode === 'custom') payload.deadlineDate = customDeadlineInput.value;
+
+            createSessionButton.disabled = true;
+            const formMessage = document.getElementById('createSessionMessage');
+            formMessage.className = 'text-sm text-gray-300';
+            formMessage.textContent = 'Creando partida...';
+            try {
+                const created = await apiRequest('/api/sessions', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                formMessage.className = 'text-sm text-secondary';
+                formMessage.textContent = created.inviteCode
+                    ? 'Partida creada. Compartí el código privado para invitar al resto.'
+                    : 'Partida creada. Ya estás participando.';
+                const inviteNotice = document.getElementById('createdSessionNotice');
+                inviteNotice.classList.toggle('hidden', !created.inviteCode);
+                if (created.inviteCode) {
+                    document.getElementById('createdInviteCode').textContent = created.inviteCode;
+                }
+                document.getElementById('sessionName').value = '';
+                window.appToast('Partida creada correctamente.', 'success');
+                if (!isAdminUser) {
+                    try {
+                        await loadSessions();
+                    } catch (refreshError) {
+                        console.error('Partida creada, pero no se pudieron actualizar las salas:', refreshError);
+                        window.appToast('La partida se creó, pero no se pudo actualizar el listado.', 'error');
+                    }
+                }
+            } catch (error) {
+                formMessage.className = 'text-sm text-red-300';
+                formMessage.textContent = error.message;
+                window.appToast(error.message, 'error');
+            } finally {
+                updateSessionModeFields();
+            }
+        });
+
         document.getElementById('inviteCode').addEventListener('input', event => {
             event.target.value = event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '');
         });
@@ -337,12 +611,16 @@
         async function initialize() {
             try {
                 const user = await apiRequest('/api/auth/me');
-                if (user.role === 'admin') {
-                    window.location.href = '/admin.html';
-                    return;
-                }
                 setAccountMenuName(user.displayName || user.username);
-                await loadSessions();
+                isAdminUser = user.role === 'admin';
+                if (isAdminUser) {
+                    document.getElementById('joinPanel').classList.add('hidden');
+                    document.getElementById('mySessionsSection').classList.add('hidden');
+                    document.getElementById('publicSessionsSection').classList.add('hidden');
+                    document.getElementById('adminSessionNotice').classList.remove('hidden');
+                }
+                await loadCreationMetadata();
+                if (!isAdminUser) await loadSessions();
             } catch (error) {
                 if (!messageBox.classList.contains('hidden')) return;
                 showMessage(error.message, true);
