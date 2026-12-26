@@ -12,6 +12,7 @@ Object.assign(process.env, {
 });
 
 const db = require('../src/config/db');
+const gameRules = require('../src/services/gameRules');
 const originalQuery = db.query;
 const listRoutes = require('../src/routes/list');
 
@@ -67,4 +68,30 @@ test('leaderboard shows display names, falls back to usernames, and marks the cu
         ]
     );
     assert.equal(Object.hasOwn(data.leaderboard[0], 'id'), false);
+});
+
+test('global leaderboard does not expose lists before the editing deadline', async () => {
+    const originalHasDeadlinePassed = gameRules.hasDeadlinePassed;
+    gameRules.hasDeadlinePassed = () => false;
+    const originalQueryForTest = db.query;
+    db.query = async () => {
+        throw new Error('Database should not be queried while the leaderboard is locked.');
+    };
+
+    try {
+        const response = await fetch(`${await baseUrl}/api/list/leaderboard`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        assert.equal(response.status, 403);
+        assert.deepEqual(await response.json(), {
+            message: 'El leaderboard estará disponible después del cierre de la ventana de edición.',
+            available: false,
+            seasonYear: gameRules.getLeaderboardSeasonYear(),
+            deadlineDate: `${gameRules.getLeaderboardSeasonYear()}-01-20`
+        });
+    } finally {
+        gameRules.hasDeadlinePassed = originalHasDeadlinePassed;
+        db.query = originalQueryForTest;
+    }
 });

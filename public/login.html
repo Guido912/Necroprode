@@ -178,14 +178,29 @@
             </div>
             <div>
                 <label for="password" class="block text-sm font-medium mb-1 text-gray-400">Contraseña</label>
-                <input type="password" id="password" 
-                    class="input-dark w-full px-4 py-2 rounded" 
-                    placeholder="••••••••"
-                    autocomplete="current-password"
-                    required>
+                <div class="relative">
+                    <input type="password" id="password"
+                        class="input-dark w-full px-4 py-2 pr-20 rounded"
+                        placeholder="••••••••"
+                        autocomplete="current-password"
+                        required>
+                    <button id="togglePasswordBtn" type="button"
+                        class="absolute inset-y-0 right-3 text-sm text-secondary hover:text-white"
+                        aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
+                </div>
                 <p id="passwordHelp" class="hidden text-gray-500 text-sm mt-2">
                     No hay límite de longitud. La contraseña no puede estar vacía.
                 </p>
+            </div>
+            <div id="loginOptions" class="flex items-center justify-between gap-3 text-sm">
+                <label class="flex items-center gap-2 text-gray-400">
+                    <input id="rememberMe" type="checkbox" class="accent-secondary">
+                    Mantener la sesión iniciada
+                </label>
+                <a id="forgotPasswordLink" href="/forgot-password.html"
+                    class="text-secondary underline underline-offset-4 hover:text-white transition">
+                    ¿Olvidaste tu contraseña?
+                </a>
             </div>
             <div id="emailField" class="hidden">
                 <label for="email" class="block text-sm font-medium mb-1 text-gray-400">Email</label>
@@ -198,13 +213,6 @@
                     Es privado y quedará asociado a tu cuenta para recuperación.
                 </p>
             </div>
-            <div id="forgotPasswordField" class="hidden">
-                <label for="recoveryEmail" class="block text-sm font-medium mb-1 text-gray-400">Email de recuperación</label>
-                <input type="email" id="recoveryEmail"
-                    class="input-dark w-full px-4 py-2 rounded"
-                    placeholder="tu@email.com"
-                    autocomplete="email">
-            </div>
             <div id="confirmPasswordField" class="hidden">
                 <label for="confirmPassword" class="block text-sm font-medium mb-1 text-gray-400">Confirmar contraseña</label>
                 <input type="password" id="confirmPassword"
@@ -214,10 +222,6 @@
                 <p id="passwordMatchMessage" class="auth-password-feedback" aria-live="polite"></p>
             </div>
 
-            <button id="forgotPasswordBtn" type="button"
-                class="block w-full text-left text-sm text-secondary underline underline-offset-4 hover:text-white transition">
-                ¿Olvidaste tu contraseña? Restablecela por email
-            </button>
             <button id="backToLoginBtn" type="button"
                 class="hidden text-sm text-secondary hover:text-white transition">
                 Volver a iniciar sesión
@@ -254,9 +258,9 @@
         const passwordHelp = document.getElementById('passwordHelp');
         const emailField = document.getElementById('emailField');
         const emailInput = document.getElementById('email');
-        const forgotPasswordField = document.getElementById('forgotPasswordField');
-        const recoveryEmailInput = document.getElementById('recoveryEmail');
-        const forgotPasswordBtn = document.getElementById('forgotPasswordBtn');
+        const loginOptions = document.getElementById('loginOptions');
+        const rememberMeInput = document.getElementById('rememberMe');
+        const togglePasswordBtn = document.getElementById('togglePasswordBtn');
         const backToLoginBtn = document.getElementById('backToLoginBtn');
         const loginModeBtn = document.getElementById('loginModeBtn');
         const registerModeBtn = document.getElementById('registerModeBtn');
@@ -298,34 +302,11 @@
             passwordHelp.classList.toggle('hidden', isLogin);
             emailField.classList.toggle('hidden', isLogin);
             emailInput.required = !isLogin;
-            forgotPasswordField.classList.add('hidden');
-            recoveryEmailInput.required = false;
-            forgotPasswordBtn.classList.toggle('hidden', !isLogin);
+            loginOptions.classList.toggle('hidden', !isLogin);
             backToLoginBtn.classList.add('hidden');
             document.querySelector('label[for="username"]').parentElement.classList.remove('hidden');
             passwordInput.parentElement.classList.remove('hidden');
             updatePasswordMatchMessage();
-            alertBox.classList.add('hidden');
-        }
-
-        function setForgotMode() {
-            authMode = 'forgot';
-            formTitle.textContent = 'Recuperá tu contraseña';
-            authSubtitle.textContent = 'Ingresá tu usuario y email para solicitar el enlace de recuperación.';
-            document.querySelector('label[for="username"]').parentElement.classList.remove('hidden');
-            passwordInput.parentElement.classList.add('hidden');
-            passwordInput.required = false;
-            passwordHelp.classList.add('hidden');
-            confirmPasswordField.classList.add('hidden');
-            confirmPasswordInput.required = false;
-            emailField.classList.add('hidden');
-            forgotPasswordField.classList.remove('hidden');
-            recoveryEmailInput.required = true;
-            forgotPasswordBtn.classList.add('hidden');
-            backToLoginBtn.classList.remove('hidden');
-            loginModeBtn.setAttribute('aria-pressed', 'false');
-            registerModeBtn.setAttribute('aria-pressed', 'false');
-            submitButton.textContent = 'ENVIAR INSTRUCCIONES';
             alertBox.classList.add('hidden');
         }
 
@@ -342,8 +323,7 @@
             confirmPasswordField.classList.remove('hidden');
             confirmPasswordInput.required = true;
             emailField.classList.add('hidden');
-            forgotPasswordField.classList.add('hidden');
-            forgotPasswordBtn.classList.add('hidden');
+            loginOptions.classList.add('hidden');
             backToLoginBtn.classList.remove('hidden');
             submitButton.textContent = 'RESTABLECER CONTRASEÑA';
             loginModeBtn.setAttribute('aria-pressed', 'false');
@@ -436,7 +416,13 @@
 
         loginModeBtn.addEventListener('click', () => setAuthMode(true));
         registerModeBtn.addEventListener('click', () => setAuthMode(false));
-        forgotPasswordBtn.addEventListener('click', setForgotMode);
+        togglePasswordBtn.addEventListener('click', () => {
+            const isVisible = passwordInput.type === 'text';
+            passwordInput.type = isVisible ? 'password' : 'text';
+            togglePasswordBtn.textContent = isVisible ? 'Mostrar' : 'Ocultar';
+            togglePasswordBtn.setAttribute('aria-label', isVisible ? 'Mostrar contraseña' : 'Ocultar contraseña');
+            togglePasswordBtn.setAttribute('aria-pressed', String(!isVisible));
+        });
         backToLoginBtn.addEventListener('click', () => {
             window.history.replaceState({}, document.title, window.location.pathname);
             setAuthMode(true);
@@ -463,16 +449,13 @@
 
             let endpoint;
             let body;
-            if (authMode === 'forgot') {
-                endpoint = '/api/auth/forgot-password';
-                body = { username, email: recoveryEmailInput.value };
-            } else if (authMode === 'reset') {
+            if (authMode === 'reset') {
                 endpoint = '/api/auth/reset-password';
                 body = { token: query.get('reset'), password };
             } else {
                 endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
                 body = isLogin
-                    ? { username, password }
+                    ? { username, password, rememberMe: rememberMeInput.checked }
                     : { username, password, email: emailInput.value };
             }
 
@@ -489,11 +472,7 @@
                     throw new Error(data.message || 'Ocurrió un error');
                 }
 
-                if (authMode === 'forgot') {
-                    alertBox.textContent = data.message;
-                    alertBox.classList.remove('hidden', 'bg-red-900/50', 'border-red-500', 'text-red-200');
-                    alertBox.classList.add('bg-green-900/50', 'border-green-500', 'text-green-200');
-                } else if (authMode === 'reset') {
+                if (authMode === 'reset') {
                     alertBox.textContent = data.message;
                     alertBox.classList.remove('hidden', 'bg-red-900/50', 'border-red-500', 'text-red-200');
                     alertBox.classList.add('bg-green-900/50', 'border-green-500', 'text-green-200');

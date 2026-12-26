@@ -109,6 +109,15 @@ router.get('/deadline', verifyToken, async (req, res) => {
 router.get('/leaderboard', verifyToken, async (req, res) => {
     try {
         const seasonYear = gameRules.getLeaderboardSeasonYear();
+        const season = gameRules.getGlobalSeason(seasonYear);
+        if (!gameRules.hasDeadlinePassed(season.deadlineAt)) {
+            return res.status(403).json({
+                message: 'El leaderboard estará disponible después del cierre de la ventana de edición.',
+                available: false,
+                seasonYear,
+                deadlineDate: season.deadlineDate
+            });
+        }
         const [users] = await db.query(`
             SELECT id, COALESCE(NULLIF(display_name, ''), username) AS username
             FROM users
@@ -122,7 +131,6 @@ router.get('/leaderboard', verifyToken, async (req, res) => {
             ORDER BY user_id ASC, name ASC
         `, [seasonYear]);
         const leaderboard = makeLeaderboard(users, predictions, seasonYear, req.user.id);
-        const season = gameRules.getGlobalSeason(seasonYear);
         res.json({ 
             available: true,
             seasonYear,

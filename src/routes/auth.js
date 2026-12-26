@@ -14,11 +14,11 @@ router.use((req, res, next) => {
     next();
 });
 
-function createAuthToken(user) {
+function createAuthToken(user, rememberMe = false) {
     return jwt.sign(
         { id: user.id, username: user.username, role: user.role },
         process.env.JWT_SECRET,
-        { expiresIn: '1h', algorithm: 'HS256' }
+        { expiresIn: rememberMe ? '30d' : '1h', algorithm: 'HS256' }
     );
 }
 
@@ -210,7 +210,7 @@ router.post('/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 5 }), async 
 
 // Login
 router.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), async (req, res) => {
-    const { username, password } = req.body || {};
+    const { username, password, rememberMe } = req.body || {};
 
     if (
         typeof username !== 'string' ||
@@ -238,7 +238,7 @@ router.post('/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), async (r
             return res.status(401).json({ message: 'El usuario o la contraseña no son correctos.' });
         }
 
-        const token = createAuthToken(user);
+        const token = createAuthToken(user, rememberMe === true);
 
         res.json({
             token,
@@ -399,7 +399,7 @@ router.post('/forgot-password', rateLimit({ windowMs: 15 * 60 * 1000, max: 5 }),
             );
 
             const appUrl = (process.env.PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-            const resetUrl = `${appUrl}/login.html?reset=${encodeURIComponent(rawToken)}`;
+            const resetUrl = `${appUrl}/forgot-password.html?reset=${encodeURIComponent(rawToken)}`;
             const transporter = nodemailer.createTransport({
                 host: smtp.host,
                 port: smtp.port,

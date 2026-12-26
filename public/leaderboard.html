@@ -90,14 +90,10 @@
                 <div>
                     <p class="app-eyebrow">Clasificación de temporada</p>
                     <h2 id="leaderboardTitle" class="text-2xl font-bold text-white">Leaderboard general</h2>
-                    <p id="leaderboardDescription" class="mt-2 text-sm text-gray-300"></p>
                 </div>
                 <a id="sessionListLink" class="hidden app-button-secondary" href="#">Mis predicciones</a>
             </div>
 
-            <p class="mb-4 rounded-lg border border-gray-700 bg-black/15 p-3 text-sm text-gray-300">
-                Desempates: más puntos, más aciertos, menor edad exacta promedio y, por último, confirmación válida más temprana (ART).
-            </p>
             <div id="leaderboardEmpty" class="app-empty-state hidden">Todavía no hay participantes en esta clasificación.</div>
             <div id="leaderboardTableWrap" class="app-table-wrap hidden" tabindex="0" aria-label="Tabla del leaderboard, desplazable horizontalmente">
                 <table class="app-table">
@@ -109,7 +105,6 @@
                             <th scope="col">Puntos</th>
                             <th scope="col" class="col-secondary">Aciertos</th>
                             <th scope="col" class="col-secondary">Edad prom.</th>
-                            <th scope="col" class="col-secondary">Cierre ART</th>
                             <th scope="col">Lista</th>
                         </tr>
                     </thead>
@@ -118,6 +113,20 @@
             </div>
         </section>
     </main>
+
+    <dialog id="predictionDrawer" class="app-prediction-drawer" aria-labelledby="predictionDrawerTitle" aria-describedby="predictionDrawerDescription">
+        <div class="app-prediction-drawer-inner">
+            <header class="app-prediction-drawer-header">
+                <div>
+                    <p class="app-eyebrow">Lista del participante</p>
+                    <h2 id="predictionDrawerTitle" class="text-xl font-bold text-white">Predicciones</h2>
+                </div>
+                <button id="closePredictionDrawer" type="button" class="app-dialog-close" aria-label="Cerrar lista">×</button>
+                <p id="predictionDrawerDescription" class="sr-only"></p>
+            </header>
+            <ul id="predictionDrawerRows" class="app-prediction-drawer-list" aria-label="Predicciones"></ul>
+        </div>
+    </dialog>
 
     <script src="/app-ui.js"></script>
     <script src="/account-menu.js"></script>
@@ -133,6 +142,19 @@
         const notAvailableState = document.getElementById('notAvailableState');
         const lockedState = document.getElementById('spoilerLockedState');
         const leaderboardContent = document.getElementById('leaderboardContent');
+        const predictionDrawer = document.getElementById('predictionDrawer');
+        let predictionDrawerTrigger = null;
+
+        document.getElementById('closePredictionDrawer').addEventListener('click', () => {
+            predictionDrawer.close();
+        });
+        predictionDrawer.addEventListener('close', () => {
+            if (predictionDrawerTrigger?.isConnected) predictionDrawerTrigger.focus();
+            predictionDrawerTrigger = null;
+        });
+        predictionDrawer.addEventListener('click', event => {
+            if (event.target === predictionDrawer) predictionDrawer.close();
+        });
 
         function formatDeadline(dateString) {
             const [year, month, day] = String(dateString).slice(0, 10).split('-');
@@ -145,10 +167,10 @@
             notAvailableState.classList.remove('hidden');
         }
 
-        function showLocked() {
+        function showLocked(deadlineDate) {
             loadingState.classList.add('hidden');
             document.getElementById('spoilerLockedMessage').textContent =
-                `Las listas de los demás participantes se revelan el ${formatDeadline(currentSession.deadlineDate)}.`;
+                `Las listas de los demás participantes se revelan el ${formatDeadline(deadlineDate)}.`;
             lockedState.classList.remove('hidden');
         }
 
@@ -226,7 +248,29 @@
             return cell;
         }
 
-        function renderLeaderboard(leaderboard, deadlineDate) {
+        function openPredictionDrawer(player, trigger) {
+            const predictions = Array.isArray(player.predictions) ? player.predictions : [];
+            const list = document.getElementById('predictionDrawerRows');
+            document.getElementById('predictionDrawerTitle').textContent =
+                `${player.username} · Predicciones`;
+            document.getElementById('predictionDrawerDescription').textContent =
+                `${predictions.length} predicciones de ${player.username}.`;
+            list.replaceChildren();
+
+            if (predictions.length) {
+                predictions.forEach(prediction => list.appendChild(createPrediction(prediction)));
+            } else {
+                const noPicks = document.createElement('li');
+                noPicks.className = 'app-empty-state';
+                noPicks.textContent = 'Sin predicciones cargadas.';
+                list.appendChild(noPicks);
+            }
+
+            predictionDrawerTrigger = trigger;
+            predictionDrawer.showModal();
+        }
+
+        function renderLeaderboard(leaderboard) {
             const rows = document.getElementById('leaderboardRows');
             const tableWrap = document.getElementById('leaderboardTableWrap');
             const empty = document.getElementById('leaderboardEmpty');
@@ -239,8 +283,7 @@
 
             empty.classList.add('hidden');
             tableWrap.classList.remove('hidden');
-            document.getElementById('leaderboardCaption').textContent =
-                `Leaderboard · cierre ${formatDeadline(deadlineDate)}`;
+            document.getElementById('leaderboardCaption').textContent = 'Posiciones del leaderboard';
 
             leaderboard.forEach((player, index) => {
                 const isCurrentUser = player.isCurrentUser === true;
@@ -278,32 +321,20 @@
                     ? '—'
                     : `${Number(player.averageExactAge).toFixed(2)} años`;
                 addCell(row, averageAge, 'col-secondary');
-                addCell(row, formatDeadline(deadlineDate), 'col-secondary');
 
                 const listCell = document.createElement('td');
-                const details = document.createElement('details');
-                details.className = 'leaderboard-details';
-                const summary = document.createElement('summary');
                 const predictions = Array.isArray(player.predictions) ? player.predictions : [];
-                summary.textContent = predictions.length
+                const listButton = document.createElement('button');
+                listButton.type = 'button';
+                listButton.className = 'leaderboard-list-trigger';
+                listButton.setAttribute('aria-haspopup', 'dialog');
+                listButton.setAttribute('aria-controls', 'predictionDrawer');
+                listButton.setAttribute('aria-label', `Ver la lista de ${player.username}`);
+                listButton.textContent = predictions.length
                     ? `Ver ${predictions.length} predicciones`
                     : 'Ver lista';
-                details.appendChild(summary);
-                const detailsContent = document.createElement('div');
-                detailsContent.className = 'leaderboard-details-content';
-                const predictionList = document.createElement('ul');
-                predictionList.className = 'space-y-2';
-                if (predictions.length) {
-                    predictions.forEach(prediction => predictionList.appendChild(createPrediction(prediction)));
-                } else {
-                    const noPicks = document.createElement('li');
-                    noPicks.className = 'text-sm text-gray-300';
-                    noPicks.textContent = 'Sin predicciones cargadas.';
-                    predictionList.appendChild(noPicks);
-                }
-                detailsContent.appendChild(predictionList);
-                details.appendChild(detailsContent);
-                listCell.appendChild(details);
+                listButton.addEventListener('click', () => openPredictionDrawer(player, listButton));
+                listCell.appendChild(listButton);
                 row.appendChild(listCell);
                 document.getElementById('leaderboardRows').appendChild(row);
             });
@@ -319,7 +350,7 @@
                 if (sessionId !== null) {
                     currentSession = await apiRequest(`/api/sessions/${encodeURIComponent(sessionId)}`);
                     if (!currentSession.isClosed) {
-                        showLocked();
+                        showLocked(currentSession.deadlineDate);
                         return;
                     }
                 }
@@ -330,8 +361,13 @@
                     headers: { Authorization: `Bearer ${token}` }
                 });
 
-                if (response.status === 403 && sessionId !== null) {
-                    showLocked();
+                if (response.status === 403) {
+                    const data = await response.json();
+                    showLocked(
+                        currentSession?.deadlineDate ||
+                        data.deadlineDate ||
+                        `${data.seasonYear}-01-20`
+                    );
                     return;
                 }
                 if (response.status === 401) {
@@ -352,7 +388,6 @@
                 }
 
                 const seasonYear = data.seasonYear || currentSession?.seasonYear;
-                const deadlineDate = currentSession?.deadlineDate || `${seasonYear}-01-20`;
                 if (sessionId !== null) {
                     document.getElementById('leaderboardTitle').textContent = `Partida · ${data.session.name}`;
                     const listLink = document.getElementById('sessionListLink');
@@ -366,9 +401,7 @@
                 } else {
                     document.getElementById('leaderboardTitle').textContent = `Leaderboard general · ${seasonYear}`;
                 }
-                document.getElementById('leaderboardDescription').textContent =
-                    `Cierre de las listas: ${formatDeadline(deadlineDate)}. Puntúan los fallecimientos posteriores al cierre y hasta el 31 de diciembre.`;
-                renderLeaderboard(data.leaderboard, deadlineDate);
+                renderLeaderboard(data.leaderboard);
                 loadingState.classList.add('hidden');
                 leaderboardContent.classList.remove('hidden');
             } catch (error) {

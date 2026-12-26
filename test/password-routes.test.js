@@ -1,6 +1,7 @@
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const jwt = require('jsonwebtoken');
 
 Object.assign(process.env, {
     DB_HOST: '127.0.0.1',
@@ -90,7 +91,20 @@ test('registration and login accept short and long non-empty passwords', async (
             body: JSON.stringify({ username, password })
         });
         assert.equal(loginResponse.status, 200);
-        assert.ok((await loginResponse.json()).token);
+        const loginData = await loginResponse.json();
+        assert.ok(loginData.token);
+        assert.equal(jwt.decode(loginData.token).exp - jwt.decode(loginData.token).iat, 60 * 60);
+
+        if (index === 0) {
+            const rememberedLoginResponse = await fetch(`${await baseUrl}/api/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password, rememberMe: true })
+            });
+            const rememberedLoginData = await rememberedLoginResponse.json();
+            assert.equal(rememberedLoginResponse.status, 200);
+            assert.equal(jwt.decode(rememberedLoginData.token).exp - jwt.decode(rememberedLoginData.token).iat, 30 * 24 * 60 * 60);
+        }
     }
 });
 
